@@ -1,11 +1,11 @@
-<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Форма · Производство</title>
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Форма · Розница</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#19262c;color:#f1f3eb;font:14px system-ui;overflow:hidden}canvas{position:absolute;touch-action:none;image-rendering:pixelated}header,footer,aside,#zoom,#tip{position:fixed;background:#152128f7;border:1px solid #465659;box-shadow:0 6px 22px #09151b44;border-radius:12px;padding:8px;display:flex;align-items:center;gap:5px}header{top:12px;left:12px;right:12px;padding:10px 15px}b{color:#f7ce84}header b{letter-spacing:3px;font-size:17px}#cash{margin-left:auto;color:#97e3bd;font-weight:700}footer{bottom:14px;left:50%;transform:translateX(-50%);max-width:98%;overflow:auto}button,select,input{font:inherit;background:#26363e;color:inherit;border:1px solid #405059;border-radius:6px;padding:9px;min-width:0}button{cursor:pointer;white-space:nowrap}button:hover,.on{background:#386152;border-color:#84cca3}button.on{color:#abf2c5}aside{top:88px;right:12px;bottom:86px;width:min(355px,94vw);display:block;overflow:auto;padding:16px}aside:empty{display:none}h2{font-size:19px;margin:6px 0 20px}section{border-top:1px solid #3c4b50;padding:12px 0;line-height:1.75}small,label{display:block;color:#aabdc0;font-size:12px;line-height:1.6}input,select{width:100%;margin:4px 0 9px}input[type=checkbox]{width:auto}#zoom{left:12px;bottom:88px}#tip{top:87px;left:12px;padding:10px;display:block;pointer-events:none;max-width:calc(100vw - 24px)}.row{display:flex;align-items:center;gap:6px}.row>*{flex:1}.right{float:right}#note{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:#ffe0a6;color:#242b2a;border-radius:7px;padding:10px;pointer-events:none}#note:empty{display:none}progress{width:100%;height:7px;accent-color:#7ed9ad} @media(max-width:850px){header b,#tip,#clock{display:none}header{padding:6px;left:3px;right:3px}button{padding:7px;font-size:12px}#cash{font-size:12px}aside{top:70px;bottom:68px}footer{left:4px;transform:none}}
 </style>
 <canvas id="map"></canvas><header><b>ФОРМА</b><span id="clock"></span><span id="cash"></span><div id="speeds"></div><button onclick="full()" title="Полный экран">⛶</button><button onclick="openTab(6)">☰</button></header>
 <div id="tip"></div><div id="zoom"><button onclick="scale(.8)">−</button><button onclick="fit()">Обзор</button><button onclick="scale(1.25)">+</button></div><footer id="nav"></footer><aside id="panel"></aside><div id="note"></div>
 <script>
-const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>Math.round(n).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=30,H=16;
+const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>Math.round(n).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра','Покупатели'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=30,H=16;
 const sizes=[[48,32],[48,24],[32,32],[32,22],[48,26],[14,14],[14,14],[16,4],[32,4],[32,4]]
 const sizeText=i=>sizes[i].map(n=>(n*100/32).toLocaleString('ru-RU',{maximumFractionDigits:1})).join(' × ')+' см'
 let G={money:250000,time:0,done:0,items:[['Доска',120,150],['Крепёж',20,240],['Лак',80,70]],recipes:[['Стол',1,[4,8,1],2200,7,false,0],['Полка',1,[2,4,0],900,4,false,0],['Чертёж',3,[0,0,0],1200,8,true,0]],jobs:[['Сборка стола',0,[[0,1],[2,3],[1,7],[0,1]]],['Сборка полки',1,[[0,1],[1,4],[0,1]]],['Проектирование',2,[[3,8]]]],roles:[['Столяр',75000,[0,1]],['Сборщик',62000,[1]],['Дизайнер',85000,[2]]],people:[],objs:[]};
@@ -145,13 +145,83 @@ function summary(){return [0,5].map(t=>{let a=bins().filter(b=>b.t===t);return (
 G.items.forEach((a,i)=>{a[3]=[[0,60],[5,120],[5,35]][i];if(!put('m'+i,a[2]))throw Error('Нет места')})
 G.recipes.forEach((r,i)=>r[7]=[0,i?8:4])
 
-const initial=JSON.stringify(G),slot='forma083';
-try{G=JSON.parse(localStorage.getItem(slot))||G}catch{}
+const lane=[[11,18],[12,18],[13,18],[14,18],[14,17],[14,16],[14,15],[14,14],[14,13],[15,13],[16,13],[17,13],[17,14],[16,14],[15,14],[15,15],[15,16],[15,17],[16,17],[17,17],[18,17],[19,17],[20,17]]
+const desk=11,zone=(x,y)=>inside(x,y)&&(lane.some(a=>a[0]===x&&a[1]===y)||(x===17||x===18)&&y===12)
+function retail(){return {open:true,installed:false,line:[],next:1,sales:0,revenue:0,stars:0,total:0,log:[],offers:{},seq:0,lost:{}}}
+function availableZone(){
+ return !G.objs.some(o=>{for(let x=o.x;x<o.x+o.w;x++)for(let y=o.y;y<o.y+o.h;y++)if(zone(x,y))return true;return false})&&!G.people.some(p=>zone(p.x,p.y)||p.path.some(q=>zone(q.x,q.y)))&&!lane.some(([x,y],i)=>i&&inside(x,y)&&inside(...lane[i-1])&&blocked(x,y,...lane[i-1]))&&!blocked(17,12,17,13)
+}
+function installStore(){if(!availableZone())return say('Освободите отмеченные клетки и проход к кассе');G.shop.installed=true;G.shop.open=true;render()}
+function closeStore(){let s=G.shop;if(s.line.length)return say('Дождитесь выхода посетителей');s.installed=false;render()}
+function offer(i){return G.shop.offers[i]||{active:true,price:G.recipes[i][3]}}
+function changePrice(i){G.shop.offers[i]={active:$('active'+i).checked,price:Math.max(1,num('value'+i))};say('Условия обновлены для новых посетителей');render()}
+function result(v,reason){
+ let s=G.shop,ok=!reason,stars=ok?Math.max(2,Math.round(5-2*v.time/v.limit)):reason==='Очередь'?1:2
+ if(ok){s.sales++;G.money+=v.price;s.revenue+=v.price}else s.lost[reason]=(s.lost[reason]||0)+1
+ s.total++;s.stars+=stars;v.end=reason||'Куплено';v.ok=ok
+ s.log.unshift([v.id,v.item,v.price,v.end,stars]);s.log.length=Math.min(8,s.log.length)
+}
+function checkout(v){
+ let rec=G.recipes[v.item],box=bins().find(b=>b.k==='g'+v.item&&b.qty>0)
+ if(v.price>v.budget)return result(v,'Дорого')
+ if(!rec[6]||!box)return result(v,'Нет товара')
+ box.qty--;rec[6]--;tidy(box);result(v,null)
+}
+function retailTick(dt){
+ let s=G.shop;if(!s.installed)return
+ if(s.open&&(s.seq||G.recipes.some((r,i)=>!r[5]&&r[6]&&offer(i).active))&&(s.next-=dt)<=0){
+ let goods=G.recipes.map((r,i)=>i).filter(i=>!G.recipes[i][5]&&offer(i).active)
+ if(goods.length&&s.line.filter(v=>!v.end).length<5){
+ let stock=goods.filter(i=>G.recipes[i][6])
+ let pool=stock.length&&Math.random()<.78?stock:goods
+ let i=pool[Math.floor(Math.random()*pool.length)],r=G.recipes[i]
+ let id=++s.seq
+ s.line.push({id,item:i,price:offer(i).price,budget:Math.round(r[3]*(.72+Math.random()*.78)),time:0,limit:10+Math.random()*17,pos:0,left:3+Math.random()*2})
+ s.next=id%4===0?13+Math.random()*6:2+Math.random()*3
+ }else s.next=2
+ }
+ let front=Infinity
+ for(let v of s.line){
+ if(!v.end){v.time+=dt;if(v.time>=v.limit)result(v,'Очередь')}
+ if(v.pos===desk&&!v.end){v.left-=dt;if(v.left<=0)checkout(v)}
+ else v.pos=Math.min(v.end?Infinity:desk,v.pos+dt*2.35,front-1.09)
+ front=v.pos
+ }
+ s.line=s.line.filter(v=>v.pos<lane.length-1)
+}
+function shopPanel(){
+ let s=G.shop
+ return '<small>Касса самообслуживания у входа. Первые посетители придут, когда на складе появится товар. Продажа списывает одну единицу с паллеты или из коробки. Бюджет покупателя зависит от исходной цены рецепта.</small>'+sec(s.installed?btn(s.open?'Закрыть вход':'Открыть вход','G.shop.open=!G.shop.open;render()',s.open)+' '+btn('Убрать кассу','closeStore()'):btn('Установить у входа','installStore()'))+'<div id="report"></div><b>Ассортимент</b>'+G.recipes.map((r,i)=>r[5]?'':sec('<label><input id="active'+i+'" type="checkbox" '+(offer(i).active?'checked':'')+'> '+esc(r[0])+' · <span id="left'+i+'"></span></label>'+field('value'+i,'Розничная цена, ₽ · база '+fmt(r[3]),offer(i).price,'number')+btn('Применить','changePrice('+i+')'))).join('')+'<small>Отключение товара и смена цены действуют на новых посетителей. Услуги и оптовые продажи учитываются отдельно.</small><div id="journal"></div>'
+}
+function shopHud(){
+ let s=G.shop
+ $('report').innerHTML=sec('<b>'+fmt(s.revenue)+'</b> · '+s.sales+' покупок<br>Оценка '+(s.total?(s.stars/s.total).toFixed(1)+' / 5':'—')+' · Ушли без покупки '+(s.total-s.sales)+'<small>'+Object.entries(s.lost).map(([k,v])=>k+' '+v).join(' · ')+'</small>')+sec('В очереди · '+s.line.filter(v=>!v.end).length+s.line.filter(v=>!v.end).map(v=>'<small>№'+v.id+' · '+esc(G.recipes[v.item][0])+' · бюджет '+fmt(v.budget)+' · '+Math.ceil(v.limit-v.time)+' с</small><progress max="'+v.limit+'" value="'+(v.limit-v.time)+'"></progress>').join(''))
+ G.recipes.forEach((r,i)=>{if(!r[5])$('left'+i).textContent=r[6]+' шт.'})
+ $('journal').innerHTML=sec('Последние визиты'+s.log.map(([id,i,p,msg,stars])=>'<small>№'+id+' · '+esc(G.recipes[i][0])+' · '+(msg==='Куплено'?fmt(p):msg)+' · '+stars+'/5</small>').join(''))
+}
+function shopDraw(){
+ let s=G.shop
+ if(!s.installed){if(tab===7)for(let y=12;y<16;y++)for(let x=14;x<19;x++)if(zone(x,y))r(x*16,y*16,16,16,'#e5bd6b88');return}
+ for(let i=6;i<=15;i++){let [x,y]=lane[i];r(x*16,y*16,16,16,i<=desk?'#356567':'#335258');r(x*16+6,y*16+6,3,3,'#77aea1')}
+ box(272,192,32,16,'#d99549','#ffcf80');box(275,194,16,11,'#233c46','#47626a');r(278,198,10,4,s.open?'#8be2ac':'#f08a62');r(294,195,6,9,ink);r(295,197,4,2,'#83bbc0')
+ r(224,256,16,4,'#82cda3');r(240,256,16,4,'#eab670')
+ for(let v of s.line){
+ let i=Math.floor(v.pos),[x,y]=lane[i],next=lane[i+1],f=v.pos-i,px=Math.round((x+(next[0]-x)*f)*16),py=Math.round((y+(next[1]-y)*f)*16)
+ person({x,y,path:[v.pos===desk&&!v.end?{x,y:y-1}:{x:next[0],y:next[1]}],stride:i,f},v.id,px,py,['#f5cb59','#e87379','#d5d9bb'][v.id%3])
+ if(v.ok)box(px+10,py+8,7,7,'#af7644','#ffcb86')
+ else if(!v.end){r(px+1,py-3,14,2,ink);r(px+1,py-3,Math.ceil(14*(1-v.time/v.limit)),1,v.time/v.limit>.7?'#fa856b':'#f4cb69')}
+ }
+}
+
+G.shop=retail();G.shop.installed=true
+const initial=JSON.stringify(G),slot=location.pathname.includes('/dev/')?'forma090-dev':'forma090';
+
+try{G=JSON.parse(localStorage.getItem(slot)||localStorage.getItem("forma083"))||G}catch{}
 function save(silent=false){try{localStorage.setItem(slot,JSON.stringify(G));if(!silent)say('Игра сохранена')}catch{if(!silent)say('Браузер блокирует сохранение')}}
 setInterval(()=>save(true),10000);onpagehide=()=>save(true)
 function hit(x,y,ignore){return G.objs.find(o=>o!==ignore&&x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h)}
 function inside(x,y){return x>=0&&x<W&&y>=0&&y<H}
-function occupied(x,y,p){return G.people.some(q=>q!==p&&(q.x===x&&q.y===y||q.path.some(a=>a.x===x&&a.y===y)))}
+function occupied(x,y,p){return G.shop?.installed&&zone(x,y)||G.people.some(q=>q!==p&&(q.x===x&&q.y===y||q.path.some(a=>a.x===x&&a.y===y)))}
 const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
 function route(p,t,id){
 let targets=G.objs.filter(o=>o.t===t&&(id==null||o.x+W*o.y===id)&&!G.people.some(q=>q!==p&&q.target===o.x+W*o.y)),q=[{x:p.x,y:p.y}],seen=new Set([p.x+p.y*W]);
@@ -192,12 +262,13 @@ if(v){let b=at(id);b.qty-=v;b.res-=v;b.picked=(b.picked||0)+v;p.queue[p.step][6]
 if(++p.step===p.queue.length){settle(p,false);
 let rec=G.recipes[job[1]];rec[6]++;if(rec[5])G.money+=rec[3];G.done++;p.count++;p.step=0;p.job=-1
 }}
+if(!G.shop){G.shop=retail();G.shop.installed=availableZone()}
 function velocity(v){speed=v;$('speeds').innerHTML=[0,1,2,5].map(n=>btn(n?'×'+n:'Ⅱ','velocity('+n+')',v===n)).join(' ')}
 function full(){(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>say('Полный экран доступен по F11'))}
-function fit(){let w=innerWidth-(tab>=0&&innerWidth>850?370:0);z=Math.min((w-32)/32,(innerHeight-150)/18);z=Math.max(6,z);ox=Math.round((w-W*z)/2);oy=Math.round((innerHeight-H*z)/2)}
+function fit(){let w=innerWidth-(tab>=0&&innerWidth>850?370:0);z=Math.min((w-32)/32,(innerHeight-150)/21);z=Math.max(6,z);ox=Math.round((w-W*z)/2);oy=Math.round((innerHeight-19*z)/2)}
 function scale(f,x=innerWidth/2,y=innerHeight/2){let old=z;z=Math.min(110,Math.max(6,z*f));ox=x-(x-ox)*z/old;oy=y-(y-oy)*z/old}
 onresize=()=>{cv.width=innerWidth;cv.height=innerHeight;fit()};onresize()
-function openTab(n,i=-1){if(tab!==n)fitLater(n);tab=n;edit=i;moving=null;hover=null;$('nav').innerHTML=tabs.slice(0,6).map((s,k)=>btn(s,'openTab('+(n===k?-1:k)+')',n===k)).join(' ');render()}
+function openTab(n,i=-1){if(tab!==n)fitLater(n);tab=n;edit=i;moving=null;hover=null;$('nav').innerHTML=[0,1,2,3,4,5,7].map(k=>btn(tabs[k],'openTab('+(n===k?-1:k)+')',n===k)).join(' ');render()}
 function fitLater(n){tab=n;fit()}
 const opt=(arr,v)=>arr.map((a,i)=>'<option value="'+i+'" '+(i===v?'selected':'')+'>'+esc(a[0])+'</option>').join(''),field=(id,name,v,type='text')=>'<label>'+name+'<input id="'+id+'" type="'+type+'" value="'+esc(v)+'" maxlength="32" min="0"></label>',num=id=>Math.min(1e7,Math.max(0,Math.floor(+$(id).value||0))),nameVal=()=>$('name').value.trim(),sec=s=>'<section>'+s+'</section>',cost=r=>r[2].reduce((s,n,i)=>s+n*G.items[i][1],0)
 function render(){
@@ -211,8 +282,9 @@ s+=roles.map((r,i)=>sec(btn(esc(r[0]),'openTab(2,'+i+')')+' '+fmt(r[1])+'<small>
 if(tab===3){
 let j=jobs[edit]||['',0,[]];s+=jobs.map((a,i)=>sec(btn(esc(a[0]),'openTab(3,'+i+')')+'<small>'+a[2].map(([t,d])=>T[t]+' '+d+' с').join(' → ')+'</small>')).join('')+btn('+ Процесс','openTab(3)')+sec(field('name','Название',j[0])+'<label>Рецепт<select id="rec" onchange="templateSteps()">'+opt(recipes,j[1])+'</select></label><small>Рабочее место и время в секундах. Сырьё и место для товара резервируются при запуске. Сбор и разгрузка добавляются автоматически. Результат выдаётся после последнего шага.</small><div id="steps"></div>'+btn('+ Шаг','stepRow(0,1)')+' '+btn('Сохранить','jobSave()'))}
 if(tab===4)s+=recipes.map(r=>sec('<b>'+esc(r[0])+'</b> · '+(r[5]?'Услуга':'Товар')+'<small>'+r[2].map((v,i)=>v?esc(items[i][0])+' × '+v:'').filter(Boolean).join(', ')+'<br>'+T[r[1]]+' · '+r[4]+' с<br>Материалы '+fmt(cost(r))+' · Цена '+fmt(r[3])+'</small>')).join('')+sec('<b>Новый рецепт</b>'+field('name','Название','')+'<select id="kind"><option>Товар</option><option>Услуга</option></select><select id="station">'+opt(T.slice(0,4).map(n=>[n]),1)+'</select>'+field('duration','Время работы, с',5,'number')+field('price','Цена продажи',1500,'number')+'<small>Хранение товара. Для услуг не применяется.</small>'+packFields(0,4)+items.map((a,i)=>field('m'+i,esc(a[0])+' на единицу',0,'number')).join('')+btn('Создать рецепт и процесс','recipeSave()'))
-if(tab===5)s+='<b id="capacity"></b><small>Занято / всего. Нажмите на тару на карте, чтобы увидеть содержимое. Новую тару можно установить в строительстве.</small><section>Материалы</section>'+items.map((a,i)=>sec(esc(a[0])+' · <span id="i'+i+'"></span><br>'+btn('Купить 10 за '+fmt(a[1]*10),'buy('+i+')'))).join('')+sec(field('name','Новый материал','')+field('unit','Цена единицы',100,'number')+packFields(5,20)+btn('Добавить','material()'))+'<b>Продукция и услуги</b>'+recipes.map((r,i)=>sec(esc(r[0])+' · <span id="r'+i+'"></span><br>'+(r[5]?'Оплачено автоматически':btn('Продать всё','sell('+i+')')))).join('')
-if(tab===6)s+=sec('Форма · 0.8.3<br>Производственная песочница<small>Цель первой смены — выполнить 20 процессов. Продажи товаров вручную на складе. Зарплаты пока плановые.</small>')+sec(btn('Полный экран','full()')+' '+btn('Сохранить','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes))+'<small>Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд.</small>'+sec(btn('Новая игра','restart()'))
+if(tab===5)s+='<b id="capacity"></b><small>Занято / всего. Нажмите на тару на карте, чтобы увидеть содержимое. Новую тару можно установить в строительстве.</small><section>Материалы</section>'+items.map((a,i)=>sec(esc(a[0])+' · <span id="i'+i+'"></span><br>'+btn('Купить 10 за '+fmt(a[1]*10),'buy('+i+')'))).join('')+sec(field('name','Новый материал','')+field('unit','Цена единицы',100,'number')+packFields(5,20)+btn('Добавить','material()'))+'<b>Продукция и услуги</b>'+recipes.map((r,i)=>sec(esc(r[0])+' · <span id="r'+i+'"></span><br>'+(r[5]?'Оплачено автоматически':btn('Продать оптом','sell('+i+')')))).join('')
+if(tab===7)s+=shopPanel()
+if(tab===6)s+=sec('Форма · 0.9.0<br>Производственная песочница<small>Цель первой смены — выполнить 20 процессов. Розница у входа, оптовые продажи на складе. Зарплаты пока плановые.</small>')+sec(btn('Полный экран','full()')+' '+btn('Сохранить','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes))+'<small>Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд.</small>'+sec(btn('Новая игра','restart()'))
 panel.innerHTML=s;if(tab===3){if(edit<0)templateSteps();else jobs[edit][2].forEach(a=>stepRow(...a))}hud()
 }
 function restart(){if(confirm('Начать заново и заменить сохранение?')){G=JSON.parse(initial);openTab(-1);save()}}
@@ -229,9 +301,10 @@ function recipeSave(){let r=[nameVal(),num('station'),G.items.map((a,i)=>num('m'
 function material(){if(!nameVal()||!num('unit'))return say('Введите название и цену');G.items.push([nameVal(),num('unit'),0,packing()]);G.recipes.forEach(r=>r[2].push(0));render()}
 function buy(i){let a=G.items[i];if(G.money<a[1]*10)return say('Недостаточно денег');if(!put('m'+i,10))return say('Не хватает места. Нужна тара «'+T[a[3][0]]+'»');a[2]+=10;G.money-=a[1]*10;hud()}
 function sell(i){let r=G.recipes[i];say('Продано на '+fmt(r[6]*r[3]));G.money+=r[6]*r[3];r[6]=0;for(let b of bins())if(b.k==='g'+i){b.qty=0;tidy(b)}hud()}
-function hud(){
+function hud(){if(tab===7)shopHud()
 $('cash').textContent=fmt(G.money);let t=Math.floor(G.time*2)+480;$('clock').textContent='День '+(1+Math.floor(t/1440))+' · '+[Math.floor(t/60)%24,t%60].map(n=>String(n).padStart(2,'0')).join(':')
 $('tip').innerHTML=(G.done<20?'Первая смена　'+G.done+' / 20':'Цель выполнена　'+G.done)+'<small>'+(speed?'Готово к продаже · '+fmt(G.recipes.reduce((s,r)=>s+(r[5]?0:r[6]*r[3]),0)):'Пауза')+'</small>'
+$('tip').innerHTML+='<small>Розница · '+fmt(G.shop.revenue)+' · '+(G.shop.installed?(G.shop.open?'Очередь '+G.shop.line.filter(v=>!v.end).length:'Вход закрыт'):'Нет кассы')+'</small>'
 if(tab===1)G.people.forEach((p,i)=>{$('p'+i).textContent=p.state+' · '+p.count+' шт. · энергия '+Math.round(p.e)+'% · настроение '+p.m+'%';$('e'+i).value=p.e})
 if(tab===5){$('capacity').textContent=summary();G.items.forEach((a,i)=>$('i'+i).textContent=a[2]+' доступно · '+T[a[3][0]]+' × '+a[3][1]);G.recipes.forEach((r,i)=>$('r'+i).textContent=r[6]+' шт. · '+fmt(r[6]*r[3])+(r[5]?'':' · '+T[r[7][0]]+' × '+r[7][1]))}}
 function valid(o){if(!o||split(o)||G.money<(moving?0:D[o.t][2]))return false;for(let x=o.x;x<o.x+o.w;x++)for(let y=o.y;y<o.y+o.h;y++)if(!inside(x,y)||hit(x,y,moving)||occupied(x,y)||y===15&&[14,15].includes(x))return false;return true}
@@ -242,7 +315,7 @@ cv.onpointermove=e=>{hover=point(e);if(drag){ox=drag[2]+e.clientX-drag[0];oy=dra
 cv.onpointerup=e=>{
 if(!drag)return;let far=Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>5;drag=null;if(far)return;
 hover=point(e);let [x,y]=hover,o=hit(x,y);
-if(tab!==0){let i=G.people.findIndex(p=>p.x===x&&p.y===y);if(i>=0){openTab(1);$('p'+i).scrollIntoView({block:'center'})}else if(o&&[0,5].includes(o.t))say(detail(o));else if(o)say(T[o.t]+' · '+o.w+' × '+o.h);return}
+if(tab!==0){if(G.shop.installed&&zone(x,y))return openTab(7);let i=G.people.findIndex(p=>p.x===x&&p.y===y);if(i>=0){openTab(1);$('p'+i).scrollIntoView({block:'center'})}else if(o&&[0,5].includes(o.t))say(detail(o));else if(o)say(T[o.t]+' · '+o.w+' × '+o.h);return}
 if(tool>=7||tool===-2&&!o)return buildEdge();if(tool<0&&!moving){if(!o)return;if(G.people.some(p=>p.target===o.x+o.y*W)||o.t===8&&occupied(x,y))return say('Объект занят');if(o.k&&(tool===-2||o.res||o.picked||o.incoming))return say('Тара занята');if(tool===-2)G.objs.splice(G.objs.indexOf(o),1);else{moving=o;rot=o.r}return}
 let a=ghost();if(!valid(a))return say('Место занято или не хватает денег')
 if(moving){if(moving.res||moving.picked||moving.incoming)return say("Тара зарезервирована");if(G.people.some(p=>p.target===moving.x+W*moving.y||moving.t===8&&occupied(moving.x,moving.y)))return say('Объект занят');Object.assign(moving,a);moving=null}else{G.objs.push(a);G.money-=D[a.t][2]}}
@@ -314,7 +387,7 @@ r(0,0,480,256,'#4c6069');r(336,0,144,144,'#43555b');r(336,144,144,112,'#956c51')
 for(let i=0;i<14;i++){r(336,144+i*8,144,1,'#79543f');r(355+i%3*15,146+i*8,20,1,'#a97b58')}
 for(let i=0;i<21;i++)for(let j=0;j<16;j++)if((i*3+j*5)%7===0)r(i*16,j*16,16,16,'#50656e')
 r(224,255,32,20,'#b39774');for(let i=0;i<4;i++)r(224,258+4*i,32,1,'#775e49')
-for(let o of G.objs)sprite(o);walls()
+for(let o of G.objs)sprite(o);walls();shopDraw()
 if(grid||tab===0){c.strokeStyle='#c3f4ff55';c.lineWidth=16/z;c.beginPath();for(let x=0;x<=480;x+=16){c.moveTo(x,0);c.lineTo(x,256)}for(let y=0;y<=256;y+=16){c.moveTo(0,y);c.lineTo(480,y)}c.stroke()}
 G.people.forEach((p,i)=>{
 let next=p.path[0]||p,x=Math.round(16*(p.x+(next.x-p.x)*p.f)),y=Math.round(16*(p.y+(next.y-p.y)*p.f)),col=colors[i%5];
@@ -324,6 +397,6 @@ person(p,i,x,y,col);if(p.working){r(x,y-4,16,3,ink);r(x+1,y-3,14*(1-Math.max(0,p
 if(tab===0&&hover){if(tool>=7||tool===-2&&!hit(...hover)){let a=snap();for(let k of a.keys)wall(k,0,a.ok?'#68f7aeaa':'#f56c5caa')}else{let o=ghost();if(o){c.globalAlpha=.6;sprite(o);c.globalAlpha=1;r(o.x*16,o.y*16,o.w*16,o.h*16,valid(o)?'#63ff9955':'#ff414188')}else r(hover[0]*16,hover[1]*16,16,16,'#ffb56666')}}
 c.restore()}
 let last=performance.now(),ui=0
-function frame(t){let dt=Math.min(.15,(t-last)/1000)*speed;last=t;while(dt>0){let d=Math.min(dt,.04);G.time+=d;for(let p of G.people)tick(p,d);dt-=d}draw();if(t-ui>250){hud();ui=t}requestAnimationFrame(frame)}
+function frame(t){let dt=Math.min(.15,(t-last)/1000)*speed;last=t;while(dt>0){let d=Math.min(dt,.04);G.time+=d;for(let p of G.people)tick(p,d);retailTick(d);dt-=d}draw();if(t-ui>250){hud();ui=t}requestAnimationFrame(frame)}
 velocity(1);openTab(-1);requestAnimationFrame(frame)
 </script></html>
