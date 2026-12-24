@@ -1,0 +1,23 @@
+{
+  "version": "0.10.0",
+  "paid": 8978,
+  "profit": 101578,
+  "flow": 122622,
+  "revenue": 131600,
+  "seed": 90,
+  "seconds": 600,
+  "step": 0.05,
+  "processes": 112,
+  "retailSales": 45,
+  "retailRub": 54800,
+  "missed": {
+    "Дорого": 26,
+    "Очередь": 6,
+    "Нет товара": 7
+  },
+  "stock": [
+    1,
+    2
+  ],
+  "cashRub": 372622
+}

@@ -10,7 +10,7 @@ const ctx = {
   performance, innerWidth: 1300, innerHeight: 800, location: {pathname:'/forma/'},
   requestAnimationFrame: noop, setInterval: noop, clearTimeout: noop, setTimeout: noop,
   localStorage: {getItem: noop, setItem: noop},
-  document: {getElementById: id => elements[id] ||= {getContext:noop}},
+  document: {getElementById: id => elements[id] ||= {getContext:noop,style:{}}},
   assert
 }
 const report = vm.runInNewContext(`
@@ -29,8 +29,9 @@ function audit(){
 }
 function run(n){
  for(let i=0;i<n;i++){
+  advance(.05)
   for(let p of G.people)tick(p,.05)
-  retailTick(.05);G.time+=.05
+  retailTick(.05)
   assert.equal(new Set(G.people.map(p=>p.x+p.y*W)).size,G.people.length)
   if(i%20===0)audit()
  }
@@ -51,13 +52,51 @@ run(1200);G=JSON.parse(JSON.stringify(G));run(10800)
 let shop=G.shop
 assert(shop.sales>0)
 assert.equal(shop.total,shop.sales+Object.values(shop.lost).reduce((a,b)=>a+b,0))
-assert.equal(G.money,250000+shop.revenue+G.recipes[2][6]*1200)
-let snapshot={version:'0.9.0',seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+const paid=G.books.days.reduce((n,d)=>n+d.paid,0)
+assert.equal(paid,8978)
+assert.equal(G.money,250000+shop.revenue+G.recipes[2][6]*1200-paid)
+const totals=G.books.days.reduce((t,d)=>{let a=summaryOf(d);return {sales:t.sales+a.revenue,profit:t.profit+a.profit,flow:t.flow+a.flow}}, {sales:0,profit:0,flow:0})
+assert.equal(totals.flow,G.money-250000)
+assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
+assert.equal(summaryOf(G.books.days[0]).closing,G.money)
+let snapshot={version:'0.10.0',paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
 G=JSON.parse(initial)
 checkout({budget:0,price:200,item:0,id:991,time:1,limit:10})
 assert.equal(G.money,250000)
 assert.equal(G.shop.lost['Дорого'],1)
+G=JSON.parse(initial)
+advance(240)
+G.roles[0][1]+=30000
+advance(240)
+assert.equal(G.books.days[1].paid,9311)
+assert.equal(G.books.days[0].day,2)
+G=JSON.parse(JSON.stringify(G));advance(1);assert.equal(G.money,240689)
+G=JSON.parse(initial)
+advance(480+720*30)
+assert.equal(G.books.days.length,30)
+assert.equal(G.money,250000-8978-404000)
+G=JSON.parse(initial)
+buy(0)
+assert.equal(summaryOf(G.books.days[0]).profit,0)
+assert.equal(G.money,248800)
+account('build',8000,'Паллета')
+assert.equal(summaryOf(G.books.days[0]).flow,-9200)
+assert(put('g0',2));G.recipes[0][6]=2
+checkout({budget:2500,price:2000,item:0,id:1,time:1,limit:10})
+sell(0)
+assert.equal(summaryOf(G.books.days[0]).profit,4200-1440)
+assert.equal(G.money,245000);audit()
+openTab(8);for(let n=0;n<3;n++){financeView=n;render();assert($('statement').innerHTML.length>50)}
 snapshot
-`,ctx,{timeout:30000})
+` ,ctx,{timeout:30000})
 console.log(JSON.stringify(report,null,2))
+// A previous save may already be several days into the game.
+const legacy=vm.runInNewContext(source+';delete G.books; G.time=1800; G.money=72500; JSON.stringify(G)',{...ctx})
+vm.runInNewContext(source+`
+assert.equal(G.money,72500)
+assert.equal(G.books.days[0].opening,72500)
+assert.equal(G.books.days[0].day,3)
+advance(120)
+assert.equal(G.money,72500-2244)
+`,{...ctx,localStorage:{getItem:k=>k==='forma090'?legacy:null}})
