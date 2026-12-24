@@ -5,7 +5,7 @@
 <canvas id="map"></canvas><header><b>ФОРМА</b><span id="clock"></span><button id="cash" onclick="openTab(8)" title="Финансы"></button><div id="speeds"></div><button onclick="full()" title="Полный экран">⛶</button><button onclick="openTab(6)">☰</button></header>
 <div id="tip"></div><div id="zoom"><button onclick="scale(.8)">−</button><button onclick="fit()">Обзор</button><button onclick="scale(1.25)">+</button></div><footer id="nav"></footer><aside id="panel"></aside><div id="note"></div>
 <script>
-const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>Math.round(n).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра','Покупатели','Финансы'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=30,H=16;
+const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>(Math.round(n)||0).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра','Покупатели','Финансы'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=30,H=16;
 const sizes=[[48,32],[48,24],[32,32],[32,22],[48,26],[14,14],[14,14],[16,4],[32,4],[32,4]]
 const sizeText=i=>sizes[i].map(n=>(n*100/32).toLocaleString('ru-RU',{maximumFractionDigits:1})).join(' × ')+' см'
 let G={money:250000,time:0,done:0,items:[['Доска',120,150],['Крепёж',20,240],['Лак',80,70]],recipes:[['Стол',1,[4,8,1],2200,7,false,0],['Полка',1,[2,4,0],900,4,false,0],['Чертёж',3,[0,0,0],1200,8,true,0]],jobs:[['Сборка стола',0,[[0,1],[2,3],[1,7],[0,1]]],['Сборка полки',1,[[0,1],[1,4],[0,1]]],['Проектирование',2,[[3,8]]]],roles:[['Столяр',75000,[0,1]],['Сборщик',62000,[1]],['Дизайнер',85000,[2]]],people:[],objs:[]};
@@ -276,7 +276,7 @@ function financeHud(){
  const {revenue,gross,profit,flow,closing}=summaryOf(d)
  const tint=n=>n<0?'#ff9b88':'#91e6ba'
  const line=(name,v,strong=false)=>'<div class="entry"><span>'+name+'</span><span style="color:'+(strong?tint(v):'#e2e8e7')+'">'+fmt(v)+'</span></div>'
- let out='<small style="margin:12px 0">'+(period===1?'День '+today.day:'Дни '+d.day+'–'+today.day+' · учтено '+days.length)+'</small>'
+ let out='<small style="margin:12px 0">'+(days.length===1?'День '+today.day:'Дни '+d.day+'–'+today.day+' · учтено '+days.length)+'</small>'
  const hero=(label,n)=>'<div class="hero"><small>'+label+'</small><strong style="color:'+tint(n)+'">'+fmt(n)+'</strong></div>'
  if(financeView===0){
   out+=hero('Операционная прибыль',profit)+sec(line('Розница',d.retail)+line('Опт',d.bulk)+line('Услуги',d.service)+line('Выручка',revenue,true))+sec(line('Материалы проданного',-d.materials)+line('Валовая прибыль',gross,true)+line('Зарплаты',-d.wages)+line('Аренда',-d.rent))
@@ -292,7 +292,7 @@ function financeHud(){
  }else if(financeView===1){
   const due=Math.round(today.wages+today.rent+b.carry+(payroll()+rentMonth)*(today.day*720-240-G.time)/21600)
   out+=hero('Остаток денег',closing)+sec(line('В начале периода',d.opening)+line('Поступления',revenue)+line('Закупки',-d.purchases)+line('Стройка и оснащение',-d.build)+line('Выплачено в полночь',-d.paid)+line('Изменение денег',flow,true))
-  out+=sec('<b>Ближайшее списание · 00:00</b>'+line('Прогноз при текущем штате',-due)+line('Остаток без новых операций',closing-due,true)+'<small>Начислено с начала дня '+fmt(today.wages+today.rent)+'.</small>')
+  out+=sec('<b>Ближайшее списание · 00:00</b>'+line('Прогноз при текущем штате',-due)+line('Остаток без новых операций',closing-due,true)+'<small>Начислено сегодня '+fmt(today.wages+today.rent)+'.</small>')
   out+=line('Зарплаты за 30 дней',payroll())+line('Аренда за 30 дней',rentMonth)+'<small>120 м² × 1 000 ₽/м². При дефиците продажи продолжаются, покупки ограничены доступными деньгами.</small>'
  }else{
   out='<small>Последние 60 денежных операций</small>'+b.journal.map(a=>sec('<small>День '+a.day+' · '+[Math.floor(a.min/60),a.min%60].map(v=>String(v).padStart(2,'0')).join(':')+'</small>'+line(esc(a.text),a.amount,true))).join('')
