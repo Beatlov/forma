@@ -5,7 +5,7 @@
 <canvas id="map"></canvas><header><b>ФОРМА</b><span id="clock"></span><button id="cash" onclick="openTab(8)" title="Финансы"></button><div id="speeds"></div><button onclick="full()" title="Полный экран">⛶</button><button onclick="openTab(6)">☰</button></header>
 <div id="tip"></div><div id="zoom"><button onclick="scale(.8)">−</button><button onclick="fit()">Обзор</button><button onclick="scale(1.25)">+</button></div><footer id="nav"></footer><aside id="panel"></aside><div id="note"></div>
 <script>
-const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>(Math.round(n)||0).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра','Покупатели','Финансы','Рынок'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=30,H=16;
+const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>(Math.round(n)||0).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра','Покупатели','Финансы','Рынок','Заказы'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=30,H=16;
 const sizes=[[48,32],[48,24],[32,32],[32,22],[48,26],[14,14],[14,14],[16,4],[32,4],[32,4]]
 const sizeText=i=>sizes[i].map(n=>(n*100/32).toLocaleString('ru-RU',{maximumFractionDigits:1})).join(' × ')+' см'
 let G={money:250000,time:0,done:0,items:[['Доска',120,150],['Крепёж',20,240],['Лак',80,70]],recipes:[['Стол',1,[4,8,1],2200,7,false,0],['Полка',1,[2,4,0],900,4,false,0],['Чертёж',3,[0,0,0],1200,8,true,0]],jobs:[['Сборка стола',0,[[0,1],[2,3],[1,7],[0,1]]],['Сборка полки',1,[[0,1],[1,4],[0,1]]],['Проектирование',2,[[3,8]]]],roles:[['Столяр',75000,[0,1]],['Сборщик',62000,[1]],['Дизайнер',85000,[2]]],people:[],objs:[]};
@@ -105,6 +105,8 @@ function tidy(o){if(!o.qty&&!o.incoming&&!o.picked)o.k=null}
 function at(id){return G.objs.find(o=>o.x+o.y*W===id)}
 function reserve(p,j){
  let [name,i,steps]=G.jobs[j],rec=G.recipes[i],order=[],out=rec[5]?null:space('g'+i,1)?.[0][0]
+ let task=rec[5]&&availableOrder(i)
+ if(locked(i)||rec[5]&&!task)return false
  if(!rec[5]&&!out)return false
  for(let m=0;m<rec[2].length;m++){
  let n=rec[2][m];if(!n)continue
@@ -122,6 +124,12 @@ function reserve(p,j){
  out.k='g'+i;out.qty??=0;out.incoming=(out.incoming||0)+1
  let d=work.at(-1)?.[0]===0&&rec[1]!==0?work.pop()[1]:1
  work.push([out.t,d,out.x+out.y*W,0,'Разгрузка · '+rec[0]])
+ }
+ if(task){
+  p.order=task.id
+  let step=work.find(a=>a[0]===rec[1]&&a[1]>=rec[4])
+  step[1]=Math.max(step[1],task.duration)
+  step[4]=task.title
  }
  p.queue=order.concat(work);p.job=j;return true
 }
@@ -181,7 +189,7 @@ function stores(i){
 }
 function launchAd(i,ch){
  const m=G.market,[name,fee,n,duration]=channels[ch],r=G.recipes[i]
- if(!r||r[5]||!offer(i).active||!G.shop.open||!G.shop.installed)return say('Откройте кассу и включите товар в ассортимент')
+ if(!r||r[5]||locked(i)||!offer(i).active||!G.shop.open||!G.shop.installed)return say('Откройте кассу и включите товар в ассортимент')
  if(!r[6])return say('Сначала выпустите товар')
  if(m.campaigns.some(v=>v.end>G.time))return say('Уже идёт рекламная кампания')
  if(G.money<fee)return say('Недостаточно денег')
@@ -216,7 +224,7 @@ function decision(i,ad=null){
 function marketTick(dt){
  const m=G.market
  if((m.cd-=dt)<=0){
-  const pool=G.recipes.map((r,i)=>i).filter(i=>!G.recipes[i][5]&&offer(i).active)
+  const pool=G.recipes.map((r,i)=>i).filter(i=>!G.recipes[i][5]&&!locked(i)&&offer(i).active)
   if(pool.length)decision(pool[Math.floor(Math.random()*pool.length)])
   m.cd=2+Math.random()*2
  }
@@ -228,13 +236,13 @@ function marketTick(dt){
  }
 }
 function marketPanel(){
- return '<div id="competition"></div>'+sec('<b>Реклама товара</b><label>Товар<select id="promoted">'+G.recipes.map((r,i)=>r[5]?'':'<option value="'+i+'">'+esc(r[0])+'</option>').join('')+'</select></label><small>Оплата сразу. Одна кампания за раз. Каждый контакт — дополнительный выбор между магазинами. При закрытой кассе реклама продолжает идти.</small>'+channels.map(([name,fee,n,d],i)=>'<div style="margin-top:9px">'+btn(name+' · '+fmt(fee),'launchAd(num(&quot;promoted&quot;),'+i+')')+'<small>'+n+' контактов за '+d/2+' игровых минут</small></div>').join(''))+'<div id="adReport"></div><div id="comparison"></div>'+btn('Изменить цены','openTab(7)')+'<div id="departures"></div>'
+ return '<div id="competition"></div>'+sec('<b>Реклама товара</b><label>Товар<select id="promoted">'+G.recipes.map((r,i)=>r[5]||locked(i)?'':'<option value="'+i+'">'+esc(r[0])+'</option>').join('')+'</select></label><small>Оплата сразу. Одна кампания за раз. Каждый контакт — дополнительный выбор между магазинами. При закрытой кассе реклама продолжает идти.</small>'+channels.map(([name,fee,n,d],i)=>'<div style="margin-top:9px">'+btn(name+' · '+fmt(fee),'launchAd(num(&quot;promoted&quot;),'+i+')')+'<small>'+n+' контактов за '+d/2+' игровых минут</small></div>').join(''))+'<div id="adReport"></div><div id="comparison"></div>'+btn('Изменить цены','openTab(7)')+'<div id="departures"></div>'
 }
 function marketHud(){
  const m=G.market,ss=stores(0),total=m.choices.reduce((a,b)=>a+b,0)
  const pct=n=>total?Math.round(100*n/total)+'%':'—'
  $('competition').innerHTML='<div class="hero"><small>Доля выборов вашего магазина</small><strong>'+pct(m.choices[0])+'</strong><small>За всё время, включая визиты без покупки</small></div><div class="shares">'+m.choices.map((n,k)=>'<i style="flex:'+n+';background:'+['#7fdbac','#f2bf75','#91abf0'][k]+'"></i>').join('')+'</div>'+ss.map((s,k)=>'<div class="entry"><span>'+s[0]+' · '+s[2].toFixed(1)+' / 5</span><span>'+m.choices[k]+' · '+pct(m.choices[k])+'</span></div>').join('')+'<small>Никто не подошёл · '+m.skip+'. Для рейтинга учтены пять стартовых оценок по 4.</small>'
- $('comparison').innerHTML=sec('<b>Цены сегодня</b><small>Соперники меняют цены и очередь в полночь.</small><div class="prices"><b>Товар</b><b>Вы</b><b>Ряд</b><b>Контур</b>'+G.recipes.map((r,i)=>r[5]?'':'<span>'+esc(r[0])+'</span>'+stores(i).map((o,k)=>'<span>'+(!k&&!offer(i).active?'—':fmt(o[1]))+'</span>').join('')).join('')+'<b>Очередь</b>'+ss.map(o=>'<span>'+o[3]+'</span>').join('')+'</div>')
+ $('comparison').innerHTML=sec('<b>Цены сегодня</b><small>Соперники меняют цены и очередь в полночь.</small><div class="prices"><b>Товар</b><b>Вы</b><b>Ряд</b><b>Контур</b>'+G.recipes.map((r,i)=>r[5]||locked(i)?'':'<span>'+esc(r[0])+'</span>'+stores(i).map((o,k)=>'<span>'+(!k&&!offer(i).active?'—':fmt(o[1]))+'</span>').join('')).join('')+'<b>Очередь</b>'+ss.map(o=>'<span>'+o[3]+'</span>').join('')+'</div>')
  $('departures').innerHTML=sec('<b>Выбрали конкурентов</b><small>Главное измеримое преимущество или причина недоступности вашего предложения.</small>'+Object.entries(m.lost).sort((a,b)=>b[1]-a[1]).map(([a,b])=>'<div class="entry"><span>'+a+'</span><span>'+b+'</span></div>').join('')+m.log.map(([i,k,reason])=>'<small>'+esc(G.recipes[i][0])+' → '+ss[k][0]+' · '+reason+'</small>').join(''))
  $('adReport').innerHTML=m.campaigns.length?'<b>Последние кампании</b><small>Вклад = продажи по рекламе − материалы − цена кампании. Не учитывает постоянные расходы и возможные продажи без рекламы.</small>'+m.campaigns.map(a=>{
  const net=a.revenue-a.costs-a.fee,plan=channels[a.ch],pending=G.shop.line.some(v=>v.ad===a.id&&!v.end)
@@ -256,12 +264,12 @@ function retailTick(dt){
 }
 function shopPanel(){
  let s=G.shop
- return '<small>Касса самообслуживания у входа. Первые посетители придут, когда на складе появится товар. Продажа списывает одну единицу с паллеты или из коробки. До визита покупатель сравнивает цену, рейтинг и очередь трёх магазинов. Бюджет зависит от исходной цены рецепта.</small>'+sec(s.installed?btn(s.open?'Закрыть вход':'Открыть вход','G.shop.open=!G.shop.open;render()',s.open)+' '+btn('Убрать кассу','closeStore()'):btn('Установить у входа','installStore()'))+'<div id="report"></div><b>Ассортимент</b>'+G.recipes.map((r,i)=>r[5]?'':sec('<label><input id="active'+i+'" type="checkbox" '+(offer(i).active?'checked':'')+'> '+esc(r[0])+' · <span id="left'+i+'"></span></label>'+field('value'+i,'Розничная цена, ₽ · база '+fmt(r[3]),offer(i).price,'number')+btn('Применить','changePrice('+i+')'))).join('')+'<small>Отключение товара и смена цены действуют на новых посетителей. Услуги и оптовые продажи учитываются отдельно.</small><div id="journal"></div>'
+ return '<small>Касса самообслуживания у входа. Первые посетители придут, когда на складе появится товар. Продажа списывает одну единицу с паллеты или из коробки. До визита покупатель сравнивает цену, рейтинг и очередь трёх магазинов. Бюджет зависит от исходной цены рецепта.</small>'+sec(s.installed?btn(s.open?'Закрыть вход':'Открыть вход','G.shop.open=!G.shop.open;render()',s.open)+' '+btn('Убрать кассу','closeStore()'):btn('Установить у входа','installStore()'))+'<div id="report"></div><b>Ассортимент</b>'+G.recipes.map((r,i)=>r[5]||locked(i)?'':sec('<label><input id="active'+i+'" type="checkbox" '+(offer(i).active?'checked':'')+'> '+esc(r[0])+' · <span id="left'+i+'"></span></label>'+field('value'+i,'Розничная цена, ₽ · база '+fmt(r[3]),offer(i).price,'number')+btn('Применить','changePrice('+i+')'))).join('')+'<small>Отключение товара и смена цены действуют на новых посетителей. Услуги и оптовые продажи учитываются отдельно.</small><div id="journal"></div>'
 }
 function shopHud(){
  let s=G.shop
  $('report').innerHTML=sec('<b>'+fmt(s.revenue)+'</b> · '+s.sales+' покупок<br>Оценка '+(s.total?(s.stars/s.total).toFixed(1)+' / 5':'—')+' · Ушли без покупки '+(s.total-s.sales)+'<small>'+Object.entries(s.lost).map(([k,v])=>k+' '+v).join(' · ')+'</small>')+sec('В очереди · '+s.line.filter(v=>!v.end).length+s.line.filter(v=>!v.end).map(v=>'<small>№'+v.id+' · '+esc(G.recipes[v.item][0])+' · бюджет '+fmt(v.budget)+' · '+Math.ceil(v.limit-v.time)+' с</small><progress max="'+v.limit+'" value="'+(v.limit-v.time)+'"></progress>').join(''))
- G.recipes.forEach((r,i)=>{if(!r[5])$('left'+i).textContent=r[6]+' шт.'})
+ G.recipes.forEach((r,i)=>{if(!r[5]&&!locked(i))$('left'+i).textContent=r[6]+' шт.'})
  $('journal').innerHTML=sec('Последние визиты'+s.log.map(([id,i,p,msg,stars])=>'<small>№'+id+' · '+esc(G.recipes[i][0])+' · '+(msg==='Куплено'?fmt(p):msg)+' · '+stars+'/5</small>').join(''))
 }
 function shopDraw(){
@@ -329,6 +337,7 @@ function advance(dt){
    if(G.money<0)say('Дефицит средств · '+fmt(-G.money))
   }
  }
+ updateOrders()
 }
 let period=1,financeView=0
 function financePanel(){
@@ -367,9 +376,56 @@ function financeHud(){
 }
 
 G.market=marketState();G.books=startBooks();G.shop=retail();G.shop.installed=true
-const initial=JSON.stringify(G),slot=location.pathname.includes('/dev/')?'forma0110-dev':'forma0110';
+function locked(i){return G.orders.list.some(o=>o.model===i)}
+function newOrders(){
+ G.orders={seq:0,list:[],next:G.time,turn:0,log:[]}
+ updateOrders()
+}
+function design(model){
+ let b=G.orders
+ b.list.unshift({id:++b.seq,model,i:2,title:'Модель · '+G.recipes[model][0],accepted:true,duration:8})
+}
+function archive(o,status){
+ let b=G.orders
+ b.list.splice(b.list.indexOf(o),1)
+ b.log.unshift(o.title+' · '+status)
+ b.log.length=Math.min(8,b.log.length)
+}
+function updateOrders(){
+ let b=G.orders
+ for(let o of [...b.list])if(G.time>=o.end){
+  let p=G.people.find(p=>p.order===o.id)
+  if(p)cancel(p)
+  archive(o,o.accepted?'Срок истёк':'Пропущен')
+ }
+ if(G.time<b.next)return
+ let ids=G.recipes.map((r,i)=>r[5]?i:-1).filter(i=>i>=0)
+ let n=b.turn++,i=ids[n%ids.length],r=G.recipes[i],k=Math.floor(n/ids.length)%3
+ let duration=r[4]+(i===2?k*4:0)
+ let title=['Кафе «Маяк»','Студия «Линия»','Отель «Парк»'][k]+' · '+(i===2?['чертёж стойки','чертёж стеллажа','чертёж шкафа'][k]:r[0])
+ b.list.push({id:++b.seq,i,title,duration,price:i===2?1200+300*k:Math.min(1800,r[3]),end:G.time+duration+82})
+ b.next=G.time+120
+}
+function acceptOrder(id){
+ let o=G.orders.list.find(o=>o.id===id)
+ if(o&&G.time<o.end)o.accepted=true
+ hud()
+}
+function availableOrder(i){
+ return G.orders.list.find(o=>o.i===i&&o.accepted&&!G.people.some(p=>p.order===o.id))
+}
+function ordersHud(){
+ let b=G.orders,el=$('contracts')
+ let html='<small>До следующего предложения '+Math.ceil((b.next-G.time)*2)+' игр. мин. Назначьте процесс сотруднику через «Должности». Для новой мебели нужен процесс «Проектирование».</small>'+b.list.map(o=>{
+ let p=G.people.find(p=>p.order===o.id)
+ return sec('<b>'+esc(o.title)+'</b><small>'+T[G.recipes[o.i][1]]+' · от '+o.duration+' с · '+(o.model!=null?'Для производства, без оплаты':fmt(o.price)+' · осталось '+Math.ceil((o.end-G.time)*2)+' игр. мин.')+'</small>'+(p?'В работе · '+esc(p.n):o.accepted?'В очереди':btn('Принять','acceptOrder('+o.id+')')))
+ }).join('')+'<b>История</b>'+b.log.map(t=>sec(esc(t))).join('')
+ if(el.lastHtml!==html){el.innerHTML=html;el.lastHtml=html}
+}
+newOrders()
+const initial=JSON.stringify(G),slot=location.pathname.includes('/dev/')?'forma0111-dev':'forma0111';
 
-try{G=JSON.parse(localStorage.getItem(slot)||localStorage.getItem(location.pathname.includes("/dev/")?"forma0100-dev":"forma0100")||localStorage.getItem(location.pathname.includes("/dev/")?"forma090-dev":"forma090")||localStorage.getItem("forma083"))||G}catch{}
+try{G=JSON.parse(localStorage.getItem(slot)||localStorage.getItem(slot.replace("0111","0110"))||localStorage.getItem(location.pathname.includes("/dev/")?"forma0100-dev":"forma0100")||localStorage.getItem(location.pathname.includes("/dev/")?"forma090-dev":"forma090")||localStorage.getItem("forma083"))||G}catch{}
 function save(silent=false){try{localStorage.setItem(slot,JSON.stringify(G));if(!silent)say('Игра сохранена')}catch{if(!silent)say('Браузер блокирует сохранение')}}
 setInterval(()=>save(true),10000);onpagehide=()=>save(true)
 function hit(x,y,ignore){return G.objs.find(o=>o!==ignore&&x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h)}
@@ -390,18 +446,20 @@ seen.add(k);q.push({x,y,prev:a})
 }}
 return false
 }
-function cancel(p){settle(p,true);Object.assign(p,{working:false,job:-1,step:0,path:[],target:null,wait:0,f:0,rest:false,state:'Готов'})}
+function cancel(p){p.order=null;settle(p,true);Object.assign(p,{working:false,job:-1,step:0,path:[],target:null,wait:0,f:0,rest:false,state:'Готов'})}
 function tick(p,dt){
 if(p.path.length){p.f+=dt*3.8;if(p.f>=1){p.stride=1-(p.stride||0);Object.assign(p,p.path.shift());p.f=0}return}
 if(p.wait>0){p.wait-=dt;return}
 if(p.job<0&&!p.rest){
 if(p.e<25&&G.objs.some(o=>o.t===4))p.rest=true;
 else{
-let list=G.roles[p.role][2],full=false
+let list=G.roles[p.role][2],full=false,reason=""
 let ok=list.some(i=>{let job=G.jobs[i],rec=G.recipes[job[1]]
+if(locked(job[1])){reason='Ждёт чертёж';return false}
+if(rec[5]&&!availableOrder(job[1])){reason='Ждёт заказ';return false}
 if(!rec[2].every((v,k)=>G.items[k][2]>=v)||!job[2].every(([t])=>G.objs.some(o=>o.t===t)))return false
 if(reserve(p,i))return true;full=true;return false})
-if(!ok){p.state=full?'Склад заполнен':list.length?'Нет сырья или оборудования':'Нет задач';p.wait=1;return}
+if(!ok){p.state=full?'Склад заполнен':reason||(list.length?'Нет сырья или оборудования':'Нет задач');p.wait=1;return}
 }}
 let job=G.jobs[p.job], [t,d,id,v,desc]=p.rest?[4,6]:p.queue[p.step];
 if(p.target===null){
@@ -412,9 +470,26 @@ p.working=false;p.target=null;
 if(p.rest){p.rest=false;p.e=100;p.m=Math.min(100,p.m+5);return}
 p.e=Math.max(0,p.e-d*.9);
 if(v){let b=at(id);b.qty-=v;b.res-=v;b.picked=(b.picked||0)+v;p.queue[p.step][6]=true}
-if(++p.step===p.queue.length){settle(p,false);
-let rec=G.recipes[job[1]];rec[6]++;if(rec[5])account('service',rec[3],'Услуга · '+rec[0],rec);G.done++;p.count++;p.step=0;p.job=-1
+if(++p.step===p.queue.length){let rec=G.recipes[job[1]],task=G.orders.list.find(o=>o.id===p.order)
+if(rec[5]&&(!task||!task.accepted||task.i!==job[1]||G.time>=task.end))return cancel(p)
+settle(p,false);p.order=null
+if(task?.model!=null){
+ archive(task,'Производство открыто')
+ say('Готов чертёж · '+G.recipes[task.model][0])
+ if(tab===4)$('model'+task.model).textContent='Товар';if(tab===7||tab===9)render()
+}else{
+ rec[6]++
+ if(task){
+  archive(task,'Оплачено '+fmt(task.price))
+  account('service',task.price,task.title,rec)
+ }
+}
+G.done++;p.count++;p.step=0;p.job=-1
 }}
+if(!G.orders){
+ for(let p of G.people)if(p.job>=0&&G.recipes[G.jobs[p.job][1]][5])cancel(p)
+ newOrders()
+}
 if(!G.books)G.books=startBooks()
 if(!G.market)G.market=marketState()
 for(const d of G.books.days)d.ads??=0
@@ -424,7 +499,7 @@ function full(){(document.fullscreenElement?document.exitFullscreen():document.d
 function fit(){let w=innerWidth-(tab>=0&&innerWidth>850?370:0);z=Math.min((w-32)/32,(innerHeight-150)/21);z=Math.max(6,z);ox=Math.round((w-W*z)/2);oy=Math.round((innerHeight-19*z)/2)}
 function scale(f,x=innerWidth/2,y=innerHeight/2){let old=z;z=Math.min(110,Math.max(6,z*f));ox=x-(x-ox)*z/old;oy=y-(y-oy)*z/old}
 onresize=()=>{cv.width=innerWidth;cv.height=innerHeight;fit()};onresize()
-function openTab(n,i=-1){if(tab!==n)fitLater(n);tab=n;edit=i;moving=null;hover=null;$('nav').innerHTML=[0,1,2,3,4,5,7,8,9].map(k=>btn(tabs[k],'openTab('+(n===k?-1:k)+')',n===k)).join(' ');render()}
+function openTab(n,i=-1){if(tab!==n)fitLater(n);tab=n;edit=i;moving=null;hover=null;$('nav').innerHTML=[0,1,2,3,4,5,7,8,9,10].map(k=>btn(tabs[k],'openTab('+(n===k?-1:k)+')',n===k)).join(' ');render()}
 function fitLater(n){tab=n;fit()}
 const opt=(arr,v)=>arr.map((a,i)=>'<option value="'+i+'" '+(i===v?'selected':'')+'>'+esc(a[0])+'</option>').join(''),field=(id,name,v,type='text')=>'<label>'+name+'<input id="'+id+'" type="'+type+'" value="'+esc(v)+'" maxlength="32" min="0"></label>',num=id=>Math.min(1e7,Math.max(0,Math.floor(+$(id).value||0))),nameVal=()=>$('name').value.trim(),sec=s=>'<section>'+s+'</section>',cost=r=>r[2].reduce((s,n,i)=>s+n*G.items[i][1],0)
 function render(){
@@ -437,13 +512,13 @@ let a=roles[edit]||['',50000,[]];
 s+=roles.map((r,i)=>sec(btn(esc(r[0]),'openTab(2,'+i+')')+' '+fmt(r[1])+'<small>'+r[2].map(j=>esc(jobs[j][0])).join(' → ')+'</small>')).join('')+btn('+ Должность','openTab(2)')+sec(field('name','Название',a[0])+field('pay','Зарплата в месяц',a[1],'number')+'<small>Порядок задач. 1 — первая, 0 — отключить</small>'+jobs.map((j,i)=>field('j'+i,esc(j[0]),a[2].indexOf(i)+1,'number')).join('')+btn('Сохранить','roleSave()'))}
 if(tab===3){
 let j=jobs[edit]||['',0,[]];s+=jobs.map((a,i)=>sec(btn(esc(a[0]),'openTab(3,'+i+')')+'<small>'+a[2].map(([t,d])=>T[t]+' '+d+' с').join(' → ')+'</small>')).join('')+btn('+ Процесс','openTab(3)')+sec(field('name','Название',j[0])+'<label>Рецепт<select id="rec" onchange="templateSteps()">'+opt(recipes,j[1])+'</select></label><small>Рабочее место и время в секундах. Сырьё и место для товара резервируются при запуске. Сбор и разгрузка добавляются автоматически. Результат выдаётся после последнего шага.</small><div id="steps"></div>'+btn('+ Шаг','stepRow(0,1)')+' '+btn('Сохранить','jobSave()'))}
-if(tab===4)s+=recipes.map(r=>sec('<b>'+esc(r[0])+'</b> · '+(r[5]?'Услуга':'Товар')+'<small>'+r[2].map((v,i)=>v?esc(items[i][0])+' × '+v:'').filter(Boolean).join(', ')+'<br>'+T[r[1]]+' · '+r[4]+' с<br>Материалы '+fmt(cost(r))+' · Цена '+fmt(r[3])+'</small>')).join('')+sec('<b>Новый рецепт</b>'+field('name','Название','')+'<select id="kind"><option>Товар</option><option>Услуга</option></select><select id="station">'+opt(T.slice(0,4).map(n=>[n]),1)+'</select>'+field('duration','Время работы, с',5,'number')+field('price','Цена продажи',1500,'number')+'<small>Хранение товара. Для услуг не применяется.</small>'+packFields(0,4)+items.map((a,i)=>field('m'+i,esc(a[0])+' на единицу',0,'number')).join('')+btn('Создать рецепт и процесс','recipeSave()'))
-if(tab===5)s+='<b id="capacity"></b><small>Занято / всего. Нажмите на тару на карте, чтобы увидеть содержимое. Новую тару можно установить в строительстве.</small><section>Материалы</section>'+items.map((a,i)=>sec(esc(a[0])+' · <span id="i'+i+'"></span><br>'+btn('Купить 10 за '+fmt(a[1]*10),'buy('+i+')'))).join('')+sec(field('name','Новый материал','')+field('unit','Цена единицы',100,'number')+packFields(5,20)+btn('Добавить','material()'))+'<b>Продукция и услуги</b>'+recipes.map((r,i)=>sec(esc(r[0])+' · <span id="r'+i+'"></span><br>'+(r[5]?'Оплачено автоматически':btn('Продать оптом','sell('+i+')')))).join('')
+if(tab===4)s+=recipes.map((r,i)=>sec('<b>'+esc(r[0])+'</b> · '+(r[5]?'Услуга':locked(i)?'<span id="model'+i+'">Ждёт чертёж</span>':'Товар')+'<small>'+r[2].map((v,i)=>v?esc(items[i][0])+' × '+v:'').filter(Boolean).join(', ')+'<br>'+T[r[1]]+' · '+r[4]+' с<br>Материалы '+fmt(cost(r))+' · Цена '+fmt(r[3])+'</small>')).join('')+sec('<b>Новый рецепт</b>'+field('name','Название','')+'<select id="kind"><option>Товар</option><option>Услуга</option><option>Мебель · нужен чертёж</option></select><small>Новая мебель требует одного чертежа на ПК. Услуги оплачиваются только по заказам, до 1 800 ₽.</small><select id="station">'+opt(T.slice(0,4).map(n=>[n]),1)+'</select>'+field('duration','Время работы, с',5,'number')+field('price','Цена продажи',1500,'number')+'<small>Хранение товара. Для услуг не применяется.</small>'+packFields(0,4)+items.map((a,i)=>field('m'+i,esc(a[0])+' на единицу',0,'number')).join('')+btn('Создать рецепт и процесс','recipeSave()'))
+if(tab===5)s+='<b id="capacity"></b><small>Занято / всего. Нажмите на тару на карте, чтобы увидеть содержимое. Новую тару можно установить в строительстве.</small><section>Материалы</section>'+items.map((a,i)=>sec(esc(a[0])+' · <span id="i'+i+'"></span><br>'+btn('Купить 10 за '+fmt(a[1]*10),'buy('+i+')'))).join('')+sec(field('name','Новый материал','')+field('unit','Цена единицы',100,'number')+packFields(5,20)+btn('Добавить','material()'))+'<b>Продукция и услуги</b>'+recipes.map((r,i)=>sec(esc(r[0])+' · <span id="r'+i+'"></span><br>'+(r[5]?'Выполнено по заказам':btn('Продать оптом','sell('+i+')')))).join('')
 if(tab===9)s+=marketPanel()
 if(tab===8)s+=financePanel()
 if(tab===7)s+=shopPanel()
-if(tab===6)s+=sec('Форма · 0.11.0<br>Производственная песочница<small>Цель первой смены — выполнить 20 процессов. Розница у входа, оптовые продажи на складе. В «Рынке» сравните цены с конкурентами и запустите рекламу. Финансы открываются по балансу. Зарплаты и аренда начисляются непрерывно и списываются в полночь. Закупки и строительство видны во вкладке «Деньги».</small>')+sec(btn('Полный экран','full()')+' '+btn('Сохранить','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes))+'<small>Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд.</small>'+sec(btn('Новая игра','restart()'))
-panel.innerHTML=s;if(tab===3){if(edit<0)templateSteps();else jobs[edit][2].forEach(a=>stepRow(...a))}hud()
+if(tab===6)s+=sec('Форма · 0.11.1<br>Производственная песочница<small>Заказы клиентов принимайте в «Заказах». Чертёж собственной мебели открывает выпуск модели без оплаты. Цель первой смены — выполнить 20 процессов. Розница у входа, оптовые продажи на складе. В «Рынке» сравните цены с конкурентами и запустите рекламу. Финансы открываются по балансу. Зарплаты и аренда начисляются непрерывно и списываются в полночь. Закупки и строительство видны во вкладке «Деньги».</small>')+sec(btn('Полный экран','full()')+' '+btn('Сохранить','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes))+'<small>Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд.</small>'+sec(btn('Новая игра','restart()'))
+if(tab===10)s+='<div id="contracts"></div>';panel.innerHTML=s;if(tab===3){if(edit<0)templateSteps();else jobs[edit][2].forEach(a=>stepRow(...a))}hud()
 }
 function restart(){if(confirm('Начать заново и заменить сохранение?')){G=JSON.parse(initial);openTab(-1);save()}}
 function pick(i){tool=i;moving=null;rot=0;render()}
@@ -455,17 +530,17 @@ function stepRow(t,d){$('steps').insertAdjacentHTML('beforeend','<div class="row
 function stepsFor(r){return r[5]?[[r[1],r[4]]]:[[0,1],[r[1],r[4]],[0,1]]}
 function templateSteps(){$('steps').innerHTML='';stepsFor(G.recipes[num('rec')]).forEach(a=>stepRow(...a))}
 function jobSave(){let id=num('rec'),r=G.recipes[id],a=[...$('steps').children].map(el=>[+el.children[0].value,Math.min(3600,Math.max(1,Math.floor(+el.children[1].value||1)))]);if(!nameVal()||!a.some(([t,d])=>t===r[1]&&d>=r[4]))return say('Нужны название и шаг «'+T[r[1]]+'» от '+r[4]+' с');G.people.filter(p=>edit>=0&&p.job===edit).forEach(cancel);G.jobs[edit<0?G.jobs.length:edit]=[nameVal(),id,a];openTab(3);say('Процесс сохранён')}
-function recipeSave(){let r=[nameVal(),num('station'),G.items.map((a,i)=>num('m'+i)),num('price'),Math.max(1,Math.min(3600,num('duration'))),!!$('kind').selectedIndex,0,packing()];if(!r[0]||!r[3]||!r[5]&&!r[2].some(Boolean))return say('Нужны название, цена и сырьё для товара');G.jobs.push([r[0],G.recipes.length,stepsFor(r)]);G.recipes.push(r);openTab(2);say('Процесс создан. Задайте приоритет в должности')}
+function recipeSave(){let r=[nameVal(),num('station'),G.items.map((a,i)=>num('m'+i)),num('price'),Math.max(1,Math.min(3600,num('duration'))),$('kind').selectedIndex===1,0,packing()];if(!r[0]||!r[3]||!r[5]&&!r[2].some(Boolean))return say('Нужны название, цена и сырьё для товара');G.jobs.push([r[0],G.recipes.length,stepsFor(r)]);G.recipes.push(r);if($("kind").selectedIndex===2)design(G.recipes.length-1);openTab(2);say('Процесс создан. Задайте приоритет в должности')}
 function material(){if(!nameVal()||!num('unit'))return say('Введите название и цену');G.items.push([nameVal(),num('unit'),0,packing()]);G.recipes.forEach(r=>r[2].push(0));render()}
 function buy(i){let a=G.items[i];if(G.money<a[1]*10)return say('Недостаточно денег');if(!put('m'+i,10))return say('Не хватает места. Нужна тара «'+T[a[3][0]]+'»');a[2]+=10;account('purchases',a[1]*10,'Закупка · '+a[0]+' × 10');hud()}
 function sell(i){let r=G.recipes[i];say('Продано на '+fmt(r[6]*r[3]));account('bulk',r[6]*r[3],'Опт · '+r[0]+' × '+r[6],r,r[6]);r[6]=0;for(let b of bins())if(b.k==='g'+i){b.qty=0;tidy(b)}hud()}
-function hud(){if(tab===9)marketHud();if(tab===8)financeHud();$('cash').style.color=G.money<0?'#ff9b88':'#97e3bd';if(tab===7)shopHud()
+function hud(){if(tab===10)ordersHud();if(tab===9)marketHud();if(tab===8)financeHud();$('cash').style.color=G.money<0?'#ff9b88':'#97e3bd';if(tab===7)shopHud()
 $('cash').textContent=fmt(G.money);let t=Math.floor(G.time*2)+480;$('clock').textContent='День '+(1+Math.floor(t/1440))+' · '+[Math.floor(t/60)%24,t%60].map(n=>String(n).padStart(2,'0')).join(':')
 $('tip').innerHTML=(G.done<20?'Первая смена　'+G.done+' / 20':'Цель выполнена　'+G.done)+'<small>'+(speed?'Готово к продаже · '+fmt(G.recipes.reduce((s,r)=>s+(r[5]?0:r[6]*r[3]),0)):'Пауза')+'</small>'
 $('tip').innerHTML+='<small>Розница · '+fmt(G.shop.revenue)+' · '+(G.shop.installed?(G.shop.open?'Очередь '+G.shop.line.filter(v=>!v.end).length:'Вход закрыт'):'Нет кассы')+'</small>'
 $('tip').innerHTML+='<small>Прибыль сегодня · '+fmt(summaryOf(G.books.days[0]).profit)+'</small>'
 if(tab===1)G.people.forEach((p,i)=>{$('p'+i).textContent=p.state+' · '+p.count+' шт. · энергия '+Math.round(p.e)+'% · настроение '+p.m+'%';$('e'+i).value=p.e})
-if(tab===5){$('capacity').textContent=summary();G.items.forEach((a,i)=>$('i'+i).textContent=a[2]+' доступно · '+T[a[3][0]]+' × '+a[3][1]);G.recipes.forEach((r,i)=>$('r'+i).textContent=r[6]+' шт. · '+fmt(r[6]*r[3])+(r[5]?'':' · '+T[r[7][0]]+' × '+r[7][1]))}}
+if(tab===5){$('capacity').textContent=summary();G.items.forEach((a,i)=>$('i'+i).textContent=a[2]+' доступно · '+T[a[3][0]]+' × '+a[3][1]);G.recipes.forEach((r,i)=>$('r'+i).textContent=r[5]?r[6]+' услуг':r[6]+' шт. · '+fmt(r[6]*r[3])+(r[5]?'':' · '+T[r[7][0]]+' × '+r[7][1]))}}
 function valid(o){if(!o||split(o)||(!moving&&G.money<D[o.t][2]))return false;for(let x=o.x;x<o.x+o.w;x++)for(let y=o.y;y<o.y+o.h;y++)if(!inside(x,y)||hit(x,y,moving)||occupied(x,y)||y===15&&[14,15].includes(x))return false;return true}
 function point(e){pointer=[(e.clientX-ox)/z,(e.clientY-oy)/z];return [Math.floor((e.clientX-ox)/z),Math.floor((e.clientY-oy)/z)]}
 function ghost(){if(!hover||tool<0&&!moving)return;return obj(moving?moving.t:tool,...hover,rot)}

@@ -59,7 +59,8 @@ const totals=G.books.days.reduce((t,d)=>{let a=summaryOf(d);return {sales:t.sale
 assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
-let snapshot={version:'0.11.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+assert.equal(G.recipes[2][6],0)
+let snapshot={version:'0.11.1',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -127,6 +128,27 @@ sell(0)
 assert.equal(summaryOf(G.books.days[0]).profit,4200-1440)
 assert.equal(G.money,245000);audit()
 openTab(8);for(let n=0;n<3;n++){financeView=n;render();assert($('statement').innerHTML.length>50)}
+assert.equal(snapshot.revenue,snapshot.retailRub)
+G=JSON.parse(initial);G.shop.open=false
+hire('Вера',2,24,14)
+openTab(10);acceptOrder(1);run(60)
+assert.equal(G.people.filter(p=>p.order===1).length,1)
+G=JSON.parse(JSON.stringify(G));run(900);acceptOrder(1)
+assert.equal(G.money,251200);assert.equal(G.recipes[2][6],1)
+advance(73);acceptOrder(2);run(800)
+assert.equal(G.money,252700)
+G=JSON.parse(initial);G.shop.open=false
+$('kind').selectedIndex=2
+for(let [k,v] of Object.entries({name:'Шкаф',m0:1,station:1,duration:3,price:750,maxpack:4}))$(k).value=v
+recipeSave();assert(locked(3));assert(!reserve(G.people[0],3))
+G.roles[0][2]=[3];run(900)
+assert(!locked(3));assert(G.recipes[3][6]>0);assert.equal(G.money,250000)
+assert.equal(G.people[3].count,1)
+G=JSON.parse(initial);G.roles[0][2]=G.roles[1][2]=[]
+G.recipes[2][2][0]=1;acceptOrder(1);run(60)
+assert.equal(G.items[0][2],149)
+advance(90);audit();assert.equal(G.items[0][2],150);assert.equal(G.money,250000)
+assert.equal(G.people[3].job,-1)
 snapshot
 ` ,ctx,{timeout:30000})
 console.log(JSON.stringify(report,null,2))
@@ -146,3 +168,5 @@ assert.equal(G.books.days[0].ads,0)
 assert.equal(G.market.seq,0)
 openTab(9);hud()
 `,{...ctx,localStorage:{getItem:k=>k==='forma0100'?prior:null}})
+const oldJob=vm.runInNewContext(source+`;acceptOrder(1);reserve(G.people[3],2);delete G.orders;JSON.stringify(G)`,{...ctx})
+vm.runInNewContext(source+`;assert.equal(G.people[3].job,-1);assert.equal(G.money,250000);assert(!availableOrder(2))`,{...ctx,localStorage:{getItem:k=>k==='forma0110'?oldJob:null}})
