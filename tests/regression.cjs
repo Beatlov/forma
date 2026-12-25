@@ -60,7 +60,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.11.1',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.11.2',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -149,6 +149,30 @@ G.recipes[2][2][0]=1;acceptOrder(1);run(60)
 assert.equal(G.items[0][2],149)
 advance(90);audit();assert.equal(G.items[0][2],150);assert.equal(G.money,250000)
 assert.equal(G.people[3].job,-1)
+G=JSON.parse(initial);G.shop.open=false
+for(let b of bins())if(b.k==='m1'){b.qty=0;tidy(b)}
+G.items[1][2]=0
+run(50);openTab(-1);hud()
+assert.match($('stockAlert').textContent,/Крепёж/)
+assert.match(G.people[0].state,/Крепёж × 8/)
+assert.equal(G.money,250000)
+openTab(5);$('low1').value=5;$('goal1').value=4;setSupply(1,true)
+assert(!G.items[1][4])
+$('goal1').value=20;setSupply(1,true)
+G=JSON.parse(JSON.stringify(G));advance(.1);audit()
+assert.equal(G.items[1][2],20);assert.equal(G.money,249600)
+assert.equal(G.books.days[0].purchases,400)
+advance(2);assert.equal(G.money,249600)
+run(1800);assert(G.done>0,JSON.stringify(G.people.map(p=>p.state)));assert(G.books.days[0].purchases>400)
+snapshot.supply={finished:G.done,purchases:G.books.days[0].purchases}
+setSupply(1,false);let cash=G.money;advance(2);assert.equal(G.money,cash)
+G=JSON.parse(initial);G.items[0][4]={low:150,goal:160};G.money=1199
+advance(1);assert.match(G.items[0][4].error,/денег/);assert.equal(G.items[0][2],150)
+G.money=500000;G.items[0][4].goal=999;advance(1);audit()
+assert.match(G.items[0][4].error,/места/);assert.equal(G.money,500000)
+G.items[0][4].goal=160;advance(1);audit()
+assert.equal(G.money,498800);assert.equal(G.items[0][2],160)
+assert.equal(G.items[0][4].error,'')
 snapshot
 ` ,ctx,{timeout:30000})
 console.log(JSON.stringify(report,null,2))

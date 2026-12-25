@@ -1,0 +1,45 @@
+{
+  "version": "0.11.2",
+  "choices": [
+    42,
+    74,
+    27
+  ],
+  "skipped": 64,
+  "paid": 8978,
+  "profit": 22198,
+  "flow": 41722,
+  "revenue": 50700,
+  "seed": 90,
+  "seconds": 600,
+  "step": 0.05,
+  "processes": 48,
+  "retailSales": 39,
+  "retailRub": 50700,
+  "missed": {
+    "Нет товара": 3
+  },
+  "stock": [
+    0,
+    9
+  ],
+  "cashRub": 291722,
+  "channel0": {
+    "contacts": 8,
+    "visits": 2,
+    "sales": 2,
+    "fee": 600,
+    "net": 2360
+  },
+  "channel1": {
+    "contacts": 20,
+    "visits": 3,
+    "sales": 2,
+    "fee": 1600,
+    "net": 1360
+  },
+  "supply": {
+    "finished": 5,
+    "purchases": 1040
+  }
+}
