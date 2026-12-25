@@ -59,8 +59,47 @@ const totals=G.books.days.reduce((t,d)=>{let a=summaryOf(d);return {sales:t.sale
 assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
-let snapshot={version:'0.10.0',paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.11.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
+assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
+for(let ch of [0,1]){
+ G=JSON.parse(initial);seed=90
+ openTab(9);hud()
+ assert(!launchAd(0,ch))
+ assert.equal(G.money,250000)
+ assert(put('g0',4));G.recipes[0][6]=4
+ const fee=channels[ch][1]
+ assert(launchAd(0,ch));assert(!launchAd(0,ch))
+ assert.equal(summaryOf(G.books.days[0]).profit,-fee)
+ assert.equal(G.money,250000-fee)
+ run(400);G=JSON.parse(JSON.stringify(G));run(3400)
+ const a=G.market.campaigns[0]
+ assert.equal(a.contacts,channels[ch][2])
+ assert.equal(G.books.days[0].ads,fee)
+ assert(a.sold<=a.visits&&a.visits<=a.contacts)
+ assert.equal(a.revenue,a.sold*2200)
+ assert.equal(a.costs,a.sold*720)
+ assert.equal(G.money,summaryOf(G.books.days[0]).closing)
+ assert.equal(G.money,250000+G.shop.revenue+G.recipes[2][6]*1200-fee)
+ snapshot['channel'+ch]={contacts:a.contacts,visits:a.visits,sales:a.sold,fee,net:a.revenue-a.costs-fee}
+ hud()
+}
+G=JSON.parse(initial)
+assert(put('g0',1));G.recipes[0][6]=1
+G.money=0
+assert(!launchAd(0,0))
+G.money=250000
+G.shop.offers[0]={active:true,price:99999}
+for(let n=0;n<100;n++)decision(0)
+assert.equal(G.market.choices[0],0)
+assert(G.market.lost['Цена выше бюджета']>0)
+G.shop.open=false;G.shop.offers[0].price=1
+for(let n=0;n<100;n++)decision(0)
+assert.equal(G.market.choices[0],0)
+assert(G.market.lost['Закрыто']>0)
+G.shop.open=true
+decision(0);assert.equal(G.market.choices[0],1)
 G=JSON.parse(initial)
 checkout({budget:0,price:200,item:0,id:991,time:1,limit:10})
 assert.equal(G.money,250000)
@@ -100,3 +139,10 @@ assert.equal(G.books.days[0].day,3)
 advance(120)
 assert.equal(G.money,72500-2244)
 `,{...ctx,localStorage:{getItem:k=>k==='forma090'?legacy:null}})
+const prior=vm.runInNewContext(source+';delete G.market; delete G.books.days[0].ads;G.money=81000;JSON.stringify(G)',{...ctx})
+vm.runInNewContext(source+`
+assert.equal(G.money,81000)
+assert.equal(G.books.days[0].ads,0)
+assert.equal(G.market.seq,0)
+openTab(9);hud()
+`,{...ctx,localStorage:{getItem:k=>k==='forma0100'?prior:null}})
