@@ -32,7 +32,7 @@ function run(n){
   advance(.05)
   for(let p of G.people)tick(p,.05)
   retailTick(.05)
-  assert.equal(new Set(G.people.map(p=>p.x+p.y*W)).size,G.people.length)
+  assert.equal(new Set(G.people.map(p=>p.x+p.y*W())).size,G.people.length)
   if(i%20===0)audit()
  }
  audit()
@@ -60,7 +60,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.11.2',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.12.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -173,6 +173,43 @@ assert.match(G.items[0][4].error,/места/);assert.equal(G.money,500000)
 G.items[0][4].goal=160;advance(1);audit()
 assert.equal(G.money,498800);assert.equal(G.items[0][2],160)
 assert.equal(G.items[0][4].error,'')
+G=JSON.parse(initial);G.shop.open=false
+run(45);audit()
+let targets=G.people.map(p=>at(p.target))
+let ordersBefore=G.people.map(p=>p.queue?.map(a=>at(a[2])))
+openTab(11,2);assert.match($('terms').innerHTML,/12.000/)
+dealSite(1,false)
+assert.equal(G.money,238000);assert.equal(W(),42);assert.equal(rentMonth(),84000)
+assert.equal(boundary(29,6,30,6),undefined);assert.equal(boundary(41,6,42,6),7)
+assert(valid(obj(1,38,4)))
+G.people.forEach((p,i)=>{
+ assert.equal(at(p.target),targets[i])
+ p.queue?.forEach((a,j)=>assert.equal(at(a[2]),ordersBefore[i][j]))
+})
+G=JSON.parse(JSON.stringify(G));run(1600);assert(G.done>0);audit()
+G.objs.push(obj(5,37,8));dealSite(0,false);assert.equal(W(),42);assert.equal(G.money,238000)
+G.objs.pop();G.edges[edge(33,8,1)]=7;assert(moveIssue(30));delete G.edges[edge(33,8,1)]
+dealSite(1,true);assert(!G.site.owned)
+G.people.forEach(cancel);audit()
+dealSite(0,false);assert.equal(W(),30);assert.equal(G.money,226000)
+assert.equal(boundary(29,6,30,6),7);assert.equal(boundary(41,6,42,6),undefined)
+snapshot.city={afterTwoMoves:G.money,finished:G.done}
+G=JSON.parse(initial);G.money=1500000;G.books=startBooks()
+advance(180);assert.equal(G.books.days[0].rent,1000)
+dealSite(0,true);advance(180)
+assert.equal(G.books.days[0].rent,1000);assert.equal(rentMonth(),0)
+assert.equal(G.money,780000);dealSite(0,true);assert.equal(G.money,780000)
+dealSite(2,true);assert.equal(G.money,180000);assert.equal(W(),34)
+assert.equal(summaryOf(G.books.days[0]).closing,G.money)
+assert.equal(G.books.days[0].property,1308000)
+assert.equal(G.books.days[0].relocation,12000)
+openTab(8);financeView=1;hud();assert.match($('statement').innerHTML,/Недвижимость/)
+snapshot.city.afterSale=G.money
+G=JSON.parse(initial);let intervals=[]
+for(let id of [0,1,2]){
+ seed=90;G.site.id=id;G.market.cd=0;marketTick(.01);intervals.push(G.market.cd)
+}
+assert(intervals[1]>intervals[0]&&intervals[0]>intervals[2])
 snapshot
 ` ,ctx,{timeout:30000})
 console.log(JSON.stringify(report,null,2))
@@ -194,3 +231,5 @@ openTab(9);hud()
 `,{...ctx,localStorage:{getItem:k=>k==='forma0100'?prior:null}})
 const oldJob=vm.runInNewContext(source+`;acceptOrder(1);reserve(G.people[3],2);delete G.orders;JSON.stringify(G)`,{...ctx})
 vm.runInNewContext(source+`;assert.equal(G.people[3].job,-1);assert.equal(G.money,250000);assert(!availableOrder(2))`,{...ctx,localStorage:{getItem:k=>k==='forma0110'?oldJob:null}})
+const oldShop=vm.runInNewContext(source+`;delete G.site;delete G.books.days[0].property;delete G.books.days[0].relocation;G.money=521123;JSON.stringify(G)`,{...ctx})
+vm.runInNewContext(source+`;assert.equal(G.money,521123);assert.equal(W(),30);assert.equal(rentMonth(),120000);assert.equal(G.books.days[0].property,0)`,{...ctx,localStorage:{getItem:k=>k==='forma0112'?oldShop:null}})
