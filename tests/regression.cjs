@@ -60,7 +60,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.14.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.15.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -281,6 +281,42 @@ memory.set(slot,'conflict');assert(!save(true));assert.equal(memory.get(slot),'c
 localStorage.setItem=()=>{throw Error('quota')}
 restart();confirmSaveAction();assert.equal(JSON.stringify(G),fullGame);assert.equal(memory.get(slot),stored)
 localStorage=priorStorage;snapshot.saves={manual:3,branches:G.branches.length+1,day:dayNo(G.time),cash:G.money}
+G=JSON.parse(initial);G.shop.open=false
+assert(!compatible(11,'000')&&!compatible(12,'000')&&!compatible(13,'101'))
+assert.equal(defaultMode(13,'000'),'010')
+assert(compatible(14,'122'))
+let shelf=obj(10,6,6);prepareRack(shelf);G.objs.push(shelf)
+shelf.sale={i:0,cap:1,auto:true,mode:'000',price:1750,sample:false}
+assert(put('g0',3));G.recipes[0][6]=3;assert(!stockFor(0))
+let worker=G.people[0];worker.loader=true
+function toShelf(){
+ for(let n=0;n<600&&!worker.retailTask?.arrived;n++)tick(worker,.05)
+ assert(worker.retailTask?.arrived);audit()
+}
+toShelf();assert.equal(G.recipes[0][6],2);cancel(worker);audit();assert.equal(G.recipes[0][6],3)
+toShelf();G=decodeGame(packGame('В пути'));worker=G.people[0];shelf=rack(1)
+for(let n=0;n<600&&!shelf.units;n++)tick(worker,.05)
+assert.equal(shelf.units,1);assert.equal(G.recipes[0][6],2);audit()
+assert.equal(retailPrice(0),1750)
+function arrival(mode){
+ shelf.sale.mode=mode
+ let v={id:++G.shop.seq,pos:desk,item:0,price:1750,budget:2000,limit:30,time:0,left:1,rid:1,mode}
+ G.shop.line=[v];return v
+}
+let shopper=arrival('010')
+checkout(shopper);assert(shopper.ok);assert.equal(shelf.units,1);assert.equal(G.recipes[0][6],1)
+shopper=arrival('101');checkout(shopper);assert(!shopper.end)
+worker.seller=true;worker.loader=false
+for(let n=0;n<500&&!shopper.end;n++){tick(worker,.05);retailTick(.05)}
+assert(shopper.advised&&shopper.charged&&shopper.ok);assert.equal(shelf.units,0);audit()
+assert(takeOne(0));shelf.units=1
+shopper=arrival('022');checkout(shopper);assert(!shopper.end)
+assert(put('g0',1));G.recipes[0][6]++;checkout(shopper);assert(shopper.ok)
+shopper=arrival('101');retailTick(31);assert.equal(shopper.end,'Нет обслуживания')
+shopper=arrival('000');checkout(shopper);assert(shopper.ok);assert.equal(shelf.units,0)
+assert.equal(G.shop.revenue,7000);audit()
+shelf.units=2;assert.throws(()=>decodeGame(packGame('Ошибка')));shelf.units=0
+snapshot.display={sales:G.shop.sales,revenue:G.shop.revenue,refusals:G.shop.lost}
 snapshot
 ` ,ctx,{timeout:30000})
 console.log(JSON.stringify(report,null,2))
@@ -320,3 +356,39 @@ vm.runInNewContext(source+`
  confirmSaveAction();assert.equal(G.branches.length,1);assert.equal(speed,0)
  assert.equal(G.money,220800)
 })()`,{...ctx,Blob,file:exported}).catch(e=>{console.error(e);process.exitCode=1})
+
+// Exercise form actions and the canvas renderer with no browser dependency.
+vm.runInNewContext(source+`
+velocity(0)
+for(let i=0;i<14;i++)openTab(i)
+for(let t=10;t<=14;t++){
+ let o=obj(t,2*(t-8),6);prepareRack(o);G.objs.push(o);sprite(o)
+}
+openTab(7,1)
+$('choose').value='0';$('get').value='1';$('pay').value='2';customMode()
+$('goods').value=0;$('rackPrice').value=1700;$('copy2').checked=true
+$('asDefault').checked=true;$('autoFill').checked=true
+applyRack();assert.equal(rack(2).sale.mode,'012');assert.equal(defaultMode(13),'012')
+assert.equal(rack(1).sale.price,1700)
+G=decodeGame(packGame('Настройки'));assert.equal(rack(2).sale.price,1700)
+openTab(7);draw()
+`,{...ctx,document:{...ctx.document,getElementById:id=>elements[id]={...elements[id],insertAdjacentHTML:noop,getContext:()=>new Proxy({},{get:(t,k)=>noop})}}})
+
+// Mixed production and retail over ten minutes, with a mid-shift reload.
+vm.runInNewContext(source+`
+let randomState=15
+Math.random=()=>((randomState=(Math.imul(randomState,1664525)+1013904223)>>>0)/4294967296)
+for(let t of [10,11,13]){
+ let o=obj(t,t===10?6:t===11?10:17,6)
+ prepareRack(o);G.objs.push(o)
+ o.sale={mode:defaultMode(t),i:t===11?0:1,cap:t===13?1:3,price:t===11?1400:690,auto:true,sample:false}
+}
+G.people[0].loader=true;G.people[3].seller=true
+for(let n=0;n<12000;n++){
+ simulate(.05)
+ if(n%250===0)G=decodeGame(packGame('Смена'))
+}
+assert(G.shop.sales>0)
+assert(G.shop.revenue>0)
+assert(G.shop.line.every(v=>v.rid))
+`,{...ctx})
