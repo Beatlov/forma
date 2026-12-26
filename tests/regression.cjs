@@ -60,7 +60,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.15.1',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.15.2',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -450,4 +450,25 @@ for(let n=0;n<12000;n++){
 assert(G.shop.sales>0)
 assert(G.shop.revenue>0)
 assert(G.shop.line.every(v=>v.rid))
+`,{...ctx})
+
+// UX-1: all former pages must remain reachable once in the six main sections.
+vm.runInNewContext(source+`
+assert.equal(sections.length,6)
+assert.equal(sections.flatMap(a=>a[1]).sort((a,b)=>a-b).join(','),'0,1,2,3,4,5,7,8,9,10,11,12')
+let beforeUI=JSON.stringify(G)
+for(let i of [1,2,4,5,7,8,9,10,11,12,6,13,15]){
+ openTab(i);assert(panel.innerHTML.includes('panelHead'))
+ assert.equal(($('nav').innerHTML.match(/<button/g)||[]).length,6)
+ if(sectionOf(i)>=0)assert(panel.innerHTML.includes(sections[sectionOf(i)][0]))
+}
+assert.equal($('headcount').textContent,G.people.length)
+assert.equal($('siteName').textContent,district().name)
+assert.equal($('daily').textContent,fmt(0))
+togglePanel(15);assert.equal(tab,-1)
+innerWidth=390;innerHeight=844;onresize()
+openTab(0);pick(10);assert(panel.hidden);assert(!$('restore').hidden)
+foldPanel(false);assert(!panel.hidden);assert.equal(tool,10)
+foldPanel(true);openTab(2);assert(!panel.hidden);assert($('restore').hidden)
+openTab(-1);assert.equal(JSON.stringify(G),beforeUI)
 `,{...ctx})
