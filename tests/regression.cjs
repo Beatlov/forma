@@ -60,7 +60,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.13.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.14.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -244,6 +244,43 @@ assert.equal(deliver(1,'m0',20),'');cancel(G.people[0]);audit()
 assert.equal(G.items[0][2],130);switchBranch(1);audit()
 assert.equal(G.items[0][2],20)
 G.money=0;assert(deliver(0,'m0',10));startBranch(2);assert.equal(G.branches.length,1)
+const memory=new Map();disk=null
+const priorStorage=localStorage;localStorage={...localStorage}
+localStorage.getItem=k=>memory.get(k)??null
+localStorage.setItem=(k,v)=>memory.set(k,v)
+localStorage.removeItem=k=>memory.delete(k)
+G=JSON.parse(initial);startBranch(1);startBranch(2);switchBranch(0)
+G.people[1].manager=true;G.dispatch={id:1,k:'m1',n:12};G.autoOrders=true
+for(let h=0;h<2000;h++){
+ simulate(.05)
+ if(h%10===0)decodeGame(packGame('Проверка'))
+}
+audit()
+openTab(13)
+for(let i=1;i<=3;i++){
+ $('saveTitle').value='Партия '+i;writeSlot(i)
+ assert.equal(readSlot(i).name,'Партия '+i)
+}
+const fullGame=JSON.stringify(G),packet=JSON.parse(JSON.stringify(packGame('Экспорт')))
+assert.equal(JSON.stringify(decodeGame(packet)),fullGame)
+restart();confirmSaveAction();assert.equal(G.branches.length,0);assert.equal(speed,0)
+assert.equal(readSlot(0).state,fullGame)
+openTab(13);askLoad(1);cancelSaveAction();assert.equal(G.branches.length,0)
+previewLoad(packet);confirmSaveAction();assert.equal(JSON.stringify(G),fullGame)
+G=JSON.parse(initial);resumeGame();assert.equal(JSON.stringify(G),fullGame);audit()
+openTab(13);$('saveTitle').value='Замена';writeSlot(2);assert(pending);confirmSaveAction();assert.equal(readSlot(2).name,'Замена')
+eraseSlot(3);cancelSaveAction();assert(readSlot(3))
+eraseSlot(3);confirmSaveAction();assert(!readSlot(3))
+assert.throws(()=>previewLoad({...packet,state:packet.state+'!'}))
+assert.throws(()=>previewLoad({...packet,version:99}))
+let broken=JSON.parse(initial);broken.items[0][2]++
+assert.throws(()=>previewLoad(packGame('Сбой',broken)))
+assert.equal(JSON.stringify(G),fullGame)
+const stored=memory.get(slot)
+memory.set(slot,'conflict');assert(!save(true));assert.equal(memory.get(slot),'conflict');memory.set(slot,stored)
+localStorage.setItem=()=>{throw Error('quota')}
+restart();confirmSaveAction();assert.equal(JSON.stringify(G),fullGame);assert.equal(memory.get(slot),stored)
+localStorage=priorStorage;snapshot.saves={manual:3,branches:G.branches.length+1,day:dayNo(G.time),cash:G.money}
 snapshot
 ` ,ctx,{timeout:30000})
 console.log(JSON.stringify(report,null,2))
@@ -269,3 +306,17 @@ const oldShop=vm.runInNewContext(source+`;delete G.site;delete G.books.days[0].p
 vm.runInNewContext(source+`;assert.equal(G.money,521123);assert.equal(W(),30);assert.equal(rentMonth(),120000);assert.equal(G.books.days[0].property,0)`,{...ctx,localStorage:{getItem:k=>k==='forma0112'?oldShop:null}})
 const single=vm.runInNewContext(source+`;delete G.branches;delete G.books.days[0].logistics;G.money=301234;JSON.stringify(G)`,{...ctx})
 vm.runInNewContext(source+`;assert.equal(G.money,301234);assert.equal(G.branches.length,0);assert.equal(G.books.days[0].logistics,0);simulate(.05)`,{...ctx,localStorage:{getItem:k=>k==='forma0120'?single:null}})
+const v13=vm.runInNewContext(source+`;G.money=311000;simulate(.1);JSON.stringify(G)`,{...ctx})
+vm.runInNewContext(source+`;assert.equal(G.money,311000);assert.equal(disk,null);assert.equal(slot,'forma0140')`,{...ctx,localStorage:{getItem:k=>k==='forma0130'?v13:null}})
+// Exercise the same export and asynchronous file selection handlers as the UI.
+let exported
+const transfer={...ctx,Blob,URL:{createObjectURL:b=>{exported=b;return 'blob:test'}},document:{...ctx.document,createElement:()=>({click:noop})}}
+vm.runInNewContext(source+';startBranch(1);exportGame()',transfer)
+vm.runInNewContext(source+`
+;(async()=>{
+ openTab(13)
+ await importGame(new Blob(['bad file']));assert(!pending)
+ await importGame(file);assert(pending);assert.equal(G.branches.length,0)
+ confirmSaveAction();assert.equal(G.branches.length,1);assert.equal(speed,0)
+ assert.equal(G.money,220800)
+})()`,{...ctx,Blob,file:exported}).catch(e=>{console.error(e);process.exitCode=1})
