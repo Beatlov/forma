@@ -60,7 +60,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.15.2',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.15.3',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -472,3 +472,48 @@ foldPanel(false);assert(!panel.hidden);assert.equal(tool,10)
 foldPanel(true);openTab(2);assert(!panel.hidden);assert($('restore').hidden)
 openTab(-1);assert.equal(JSON.stringify(G),beforeUI)
 `,{...ctx})
+
+// UX-2: exercise the same pointer handlers used by the canvas.
+let longPress
+vm.runInNewContext(source+`
+cv.setPointerCapture=()=>{}
+function eventAt(x,y,timeStamp=0,button=0,shiftKey=false){
+ return {clientX:ox+z*x,clientY:oy+z*y,pointerId:1,button,timeStamp,shiftKey,pointerType:'mouse'}
+}
+function tap(e){cv.onpointerdown(e);cv.onpointerup(e)}
+const bench=hit(2,2),before=JSON.stringify(G)
+let e=eventAt(2.4,2.4)
+cv.onpointermove(e);assert.equal(view.over,bench)
+tap(e);assert.equal(view.items[0],bench);assert.equal(tab,-1)
+tap(eventAt(12.5,2.5,100,0,true));assert.equal(view.items.length,2)
+tap(eventAt(12.5,2.5,110,0,true));assert.equal(view.items.length,1)
+tap(eventAt(2.5,2.5,200,2));assert(view.menu)
+cancelMap();assert(!view.menu);assert.equal(view.items.length,1)
+tap(eventAt(2.5,2.5,800));tap(eventAt(2.5,2.5,980))
+assert(Math.abs(ox+3.5*z-innerWidth/2)<1)
+moveSelected();assert.equal(moving,bench);cancelMap();assert(!moving);cancelMap()
+assert.equal(JSON.stringify(G),before)
+e=eventAt(2.5,2.5);cv.onpointerdown(e)
+cv.onpointermove({...e,clientX:e.clientX+35});cv.onpointermove(e);cv.onpointerup(e)
+assert(!view.items.length)
+tap(eventAt(2.5,2.5,1000,1));assert(!view.items.length)
+let touch={...eventAt(2.5,2.5),pointerType:'touch'}
+cv.onpointerdown(touch);pressNow();cv.onpointerup(touch);assert(view.menu)
+clearMap()
+let p=G.people[0];p.path=[{x:p.x+1,y:p.y}];p.f=.7
+assert.equal(targetAt(p.x+1.2,p.y+.4),p)
+p.path=[];p.f=0
+openTab(0);pick(10)
+let amount=G.money
+e=eventAt(6.4,6.4);cv.onpointerdown(e);cv.onpointermove({...e,clientX:e.clientX+20});cv.onpointerup(e)
+assert.equal(G.money,amount)
+tap(eventAt(6.4,6.4));tap(eventAt(10.4,6.4));assert.equal(G.money,amount-8000)
+openTab(-1);tap(eventAt(6.5,6.5));tap(eventAt(10.5,6.5,200,0,true))
+assert(allDisplays()&&view.items.length===2)
+$('copy2').closest=()=>({})
+showSelected();assert.equal(edit,1);assert($('copy2').checked);assert(!rack(1).sale)
+openTab(-1)
+let shopper={id:9,x:9,y:9,f:0,path:[],phase:'take'};G.shop.line.push(shopper)
+tap(eventAt(9.5,9.5));assert.equal(view.items[0],shopper)
+G.shop.line=[];paintSelection();assert.equal(view.items.length,0)
+`,{...ctx,setTimeout:f=>{longPress=f},pressNow:()=>longPress()})

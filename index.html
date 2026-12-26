@@ -77,6 +77,14 @@ details{margin:10px 0}summary{color:#a6e4cc;padding:5px 0}
 @media(min-width:851px) and (max-width:970px){header{gap:0}.metric{font-size:13px}#place{gap:2px}.identity{display:none}}
 @media(max-width:470px){header .metric{font-size:11px;padding:1px}#teamMetric{display:none}}
 @media(max-width:390px){.subnav button{font-size:11px!important;padding:6px 2px!important}}
+#selection,#mapMenu,#mapHint{position:fixed;background:#111b23fa;box-shadow:0 5px 20px #09151b55;border:1px solid #455c69;color:#f4f8fb;border-radius:11px;font-size:13px}
+#selection{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px;gap:4px;bottom:var(--bottom);transform:translateX(-50%);width:max-content}
+#selection strong{padding:0 8px;max-width:185px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#87dcff}
+#selection button,#mapMenu button{padding:6px 9px}
+#mapMenu{width:min(216px,94vw);max-height:90vh;overflow:auto;z-index:6;padding:10px;overflow-wrap:anywhere}
+#mapMenu small{margin:4px 0 9px}#mapMenu button{display:block;text-align:left;width:100%;margin-top:4px}
+#mapHint{pointer-events:none;max-width:min(280px,90vw);padding:6px 10px;overflow-wrap:anywhere}
+@media(max-width:850px){#selection{z-index:3}#selection button{font-size:12px;padding:6px}#selection strong{width:100%;text-align:center}}
 </style>
 <canvas id="map"></canvas>
 <header>
@@ -93,12 +101,14 @@ details{margin:10px 0}summary{color:#a6e4cc;padding:5px 0}
 <footer id="nav" aria-label="Разделы предприятия"></footer>
 <aside id="panel" aria-label="Панель управления"></aside>
 <button id="restore" hidden onclick="foldPanel(false)"></button><div id="zoom"><button onclick="scale(.8)" aria-label="Отдалить">−</button><button onclick="fit()" title="Показать всё помещение">Обзор</button><button onclick="scale(1.25)" aria-label="Приблизить">+</button></div>
+<div id="mapHint" hidden></div><div id="selection" role="group" aria-label="Выделение" hidden></div><div id="mapMenu" role="group" aria-label="Действия на карте" hidden></div>
 <div id="note" role="status"></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>(Math.round(n)||0).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра','Покупатели','Финансы','Рынок','Заказы','Город','Филиалы','Сохранения','Свойства','Сводка смены'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно','Открытый стеллаж','Закрытая витрина','Прилавок','Подиум','Напольная выкладка','Касса'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400],[2,1,4000],[2,1,6500],[2,1,5000],[2,2,3500],[2,2,1000],[2,1,6000]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=()=>G.site?district().w:30,H=16;
 const sizes=[[48,32],[48,24],[32,32],[32,22],[48,26],[14,14],[14,14],[16,4],[32,4],[32,4],[32,16],[32,16],[32,16],[32,32],[32,32],[32,16]]
 const sizeText=i=>sizes[i].map(n=>(n*100/32).toLocaleString('ru-RU',{maximumFractionDigits:1})).join(' × ')+' см'
 let G={money:250000,time:0,done:0,items:[['Доска',120,150],['Крепёж',20,240],['Лак',80,70]],recipes:[['Стол',1,[4,8,1],2200,7,false,0],['Полка',1,[2,4,0],900,4,false,0],['Чертёж',3,[0,0,0],1200,8,true,0]],jobs:[['Сборка стола',0,[[0,1],[2,3],[1,7],[0,1]]],['Сборка полки',1,[[0,1],[1,4],[0,1]]],['Проектирование',2,[[3,8]]]],roles:[['Столяр',75000,[0,1]],['Сборщик',62000,[1]],['Дизайнер',85000,[2]]],people:[],objs:[]};
+const view={items:[],multi:false,over:null,last:null,menu:false,timer:null}
 let speed=1,tab=-1,tool=1,rot=0,grid=false,routes=false,hover,drag,moving,ox,oy,z,toast,edit=-1;
 function say(s){$('note').textContent=s;clearTimeout(toast);toast=setTimeout(()=>$('note').textContent='',2500)}
 function obj(t,x,y,r=0){let [w,h]=D[t];return {t,x,y,r,w:r%2?h:w,h:r%2?w:h}}
@@ -605,7 +615,7 @@ function registerView(o){
  '<small>Очередь '+queueAt(o.rid).length+' · Чеки '+(a.receipts||0)+' · Загрузка '+Math.round(100*(a.busy||0)/Math.max(1,G.time-(a.since??0)))+'%'+(o.staff&&!G.people.some(p=>p.cashier)?' · Нет кассира':'')+(walkFrom(entrance,o)?'':' · Нет прохода')+'</small>'
 }
 function hallPanel(){
- return sec('<b>Кассы</b><div id="registers"></div>'+btn('Разместить кассу · 6 000 ₽','openTab(0);pick(15)')+'<small>Выберите кассу на карте для смены режима. Чтобы убрать стартовую кассу, закройте вход и дождитесь выхода клиентов.</small>')
+ return sec('<b>Кассы</b><div id="registers"></div>'+btn('Разместить кассу · 6 000 ₽','openTab(0);pick(15)')+'<small>Выберите кассу на карте и откройте «Свойства». Чтобы убрать стартовую кассу, закройте вход и дождитесь выхода клиентов.</small>')
 }
 function hallStats(){
  let s=G.shop
@@ -1431,8 +1441,8 @@ function fit(){
  z=Math.max(4,Math.min((w-24)/(W()+2),h/20))
  ox=Math.round((w-W()*z)/2);oy=Math.round(top+(h-18*z)/2)
 }
-function scale(f,x=innerWidth/2,y=innerHeight/2){let old=z;z=Math.min(110,Math.max(6,z*f));ox=x-(x-ox)*z/old;oy=y-(y-oy)*z/old}
-onresize=()=>{cv.width=innerWidth;cv.height=innerHeight;fit()};onresize()
+function scale(f,x=usableWidth()/2,y=innerHeight/2){let old=z;z=Math.min(110,Math.max(6,z*f));ox=x-(x-ox)*z/old;oy=y-(y-oy)*z/old}
+onresize=()=>{if(cv.width&&cv.onpointerdown)clearMap();cv.width=innerWidth;cv.height=innerHeight;fit()};onresize()
 const sections=[
  ['Строительство',[0],'M3 21h18M5 21V10L12 3l7 7v11M9 21v-7h6v7M2 12 12 2l10 10'],
  ['Персонал',[1,2],'M2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4a3 3 0 0 1 0 6M18 14q4 0 4 6'],
@@ -1455,6 +1465,7 @@ function panelHead(n){
  return '<div class="panelHead"><div class="groupTitle">'+(path?glyph(path):'')+'<h2>'+title+'</h2><button aria-label="Свернуть панель" title="Свернуть и сохранить выбор" onclick="foldPanel(true)">−</button><button aria-label="Закрыть панель" title="Закрыть · Esc" onclick="openTab(-1)">×</button></div>'+links+'</div>'
 }
 function foldPanel(fold){
+ clearMap()
  panel.hidden=fold
  $('restore').hidden=!fold
  $('restore').textContent='Развернуть · '+tabs[tab]
@@ -1462,6 +1473,7 @@ function foldPanel(fold){
 }
 function togglePanel(n){openTab(n===tab?-1:n)}
 function openTab(n,i=-1){
+ clearMap()
  pending=null;importSeq++
  const resize=(tab<0||panel.hidden)!==(n<0),changed=tab!==n||edit!==i
  panel.hidden=false;$('restore').hidden=true
@@ -1511,13 +1523,13 @@ if(tab===3){
 let j=jobs[edit]||['',0,[]];s+=jobs.map((a,i)=>sec(btn(esc(a[0]),'openTab(3,'+i+')')+'<small>'+a[2].map(([t,d])=>T[t]+' '+d+' с').join(' → ')+'</small>')).join('')+btn('+ Процесс','openTab(3)')+sec(field('name','Название',j[0])+'<label>Рецепт<select id="rec" onchange="templateSteps()">'+opt(recipes,j[1])+'</select></label><small>Рабочее место и время в секундах. Сырьё и место для товара резервируются при запуске. Сбор и разгрузка добавляются автоматически. Результат выдаётся после последнего шага.</small><div id="steps"></div>'+btn('+ Шаг','stepRow(0,1)')+' '+btn('Сохранить','jobSave()'))}
 if(tab===4)s+=recipes.map((r,i)=>sec('<b>'+esc(r[0])+'</b> · '+(r[5]?'Услуга':locked(i)?'<span id="model'+i+'">Ждёт чертёж</span>':'Товар')+'<small>'+r[2].map((v,i)=>v?esc(items[i][0])+' × '+v:'').filter(Boolean).join(', ')+'<br>'+T[r[1]]+' · '+r[4]+' с<br>Материалы '+fmt(cost(r))+' · Цена '+fmt(r[3])+'</small>')).join('')+sec('<b>Новый рецепт</b>'+field('name','Название','')+'<select id="kind"><option>Товар</option><option>Услуга</option><option>Мебель · нужен чертёж</option></select><small>Новая мебель требует одного чертежа на ПК. Услуги оплачиваются только по заказам, до 1 800 ₽.</small><select id="station">'+opt(T.slice(0,4).map(n=>[n]),1)+'</select>'+field('duration','Время работы, с',5,'number')+field('price','Цена продажи',1500,'number')+'<small>Хранение товара. Для услуг не применяется.</small>'+packFields(0,4)+items.map((a,i)=>field('m'+i,esc(a[0])+' на единицу',0,'number')).join('')+btn('Создать рецепт и процесс','recipeSave()'))
 if(tab===15)s+=overview()
-if(tab===5)s+='<div class="row">'+btn('Поставки между филиалами','openTab(12)')+'</div><h3>Склад</h3><b id="capacity"></b><small>Занято / всего. Нажмите на тару на карте, чтобы увидеть содержимое. Новую тару можно установить в строительстве.</small><section>Материалы</section>'+items.map((a,i)=>sec(esc(a[0])+' · <span id="i'+i+'"></span><br>'+btn('Купить 10 за '+fmt(a[1]*10),'buy('+i+')')+supplyForm(a,i))).join('')+sec(field('name','Новый материал','')+field('unit','Цена единицы',100,'number')+packFields(5,20)+btn('Добавить','material()'))+'<b>Продукция и услуги</b>'+recipes.map((r,i)=>sec(esc(r[0])+' · <span id="r'+i+'"></span><br>'+(r[5]?'Выполнено по заказам':btn('Продать оптом','sell('+i+')')))).join('')
+if(tab===5)s+='<div class="row">'+btn('Поставки между филиалами','openTab(12)')+'</div><h3>Склад</h3><b id="capacity"></b><small>Занято / всего. Выберите тару на карте и откройте «Свойства». Новую тару можно установить в строительстве.</small><section>Материалы</section>'+items.map((a,i)=>sec(esc(a[0])+' · <span id="i'+i+'"></span><br>'+btn('Купить 10 за '+fmt(a[1]*10),'buy('+i+')')+supplyForm(a,i))).join('')+sec(field('name','Новый материал','')+field('unit','Цена единицы',100,'number')+packFields(5,20)+btn('Добавить','material()'))+'<b>Продукция и услуги</b>'+recipes.map((r,i)=>sec(esc(r[0])+' · <span id="r'+i+'"></span><br>'+(r[5]?'Выполнено по заказам':btn('Продать оптом','sell('+i+')')))).join('')
 if(tab===9)s+=marketPanel()
 if(tab===8)s+=financePanel()
 if(tab===14)s+=inspectObject(edit)
 if(tab===7)s+=shopPanel()
 if(tab===13)s+=savesPanel()
-if(tab===6)s+=sec(btn('Сохранения','openTab(13)')+' '+btn('Сохранить сейчас','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes)+' '+btn('Полный экран','full()'))+'<details><summary>Как играть · Форма 0.15.2</summary><small>Выберите раздел внизу экрана. В шапке доступны филиалы, финансы и команда. Колокольчик открывает сводку смены и предупреждения. Во вкладке «Филиалы» можно открыть ещё два предприятия, назначить управляющего и настроить поставки. Финансы общие. Закрытие филиалов пока недоступно. В «Городе» выберите район и помещение. Выкуп отменяет будущую аренду. При переезде собственное здание продаётся за 85%. На складе для каждого материала можно включить автозакупку и задать порог и целевой запас. Заказы клиентов принимайте в «Заказах». Чертёж собственной мебели открывает выпуск модели без оплаты. Цель первой смены — выполнить 20 процессов. В «Строительстве» установите стеллаж или витрину. В «Покупателях» назначьте обязанности, откройте объект, выберите товар, цену и способ продажи. Для обслуживания нужен продавец, для выкладки — сотрудник с пополнением. В зале можно поставить несколько касс. В «Покупателях» задайте приоритеты. При выборе кассы на карте включается режим с кассиром. Покупатель резервирует товар, при отказе он возвращается. Стартовая касса у входа, оптовые продажи на складе. В «Рынке» сравните цены с конкурентами и запустите рекламу. Финансы открываются по балансу. Зарплаты и аренда начисляются непрерывно и списываются в полночь. Закупки и строительство видны в разделе «Управление → Финансы».</small></details><small>Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд. В «Сохранениях» доступны три слота и перенос через JSON.</small>'+sec(btn('Новая игра','restart()'))
+if(tab===6)s+=sec(btn('Сохранения','openTab(13)')+' '+btn('Сохранить сейчас','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes)+' '+btn('Полный экран','full()'))+'<details><summary>Как играть · Форма 0.15.3</summary><small>Выберите раздел внизу экрана. В шапке доступны филиалы, финансы и команда. Колокольчик открывает сводку смены и предупреждения. Во вкладке «Филиалы» можно открыть ещё два предприятия, назначить управляющего и настроить поставки. Финансы общие. Закрытие филиалов пока недоступно. В «Городе» выберите район и помещение. Выкуп отменяет будущую аренду. При переезде собственное здание продаётся за 85%. На складе для каждого материала можно включить автозакупку и задать порог и целевой запас. Заказы клиентов принимайте в «Заказах». Чертёж собственной мебели открывает выпуск модели без оплаты. Цель первой смены — выполнить 20 процессов. В «Строительстве» установите стеллаж или витрину. В «Покупателях» назначьте обязанности, откройте объект, выберите товар, цену и способ продажи. Для обслуживания нужен продавец, для выкладки — сотрудник с пополнением. В зале можно поставить несколько касс. В «Покупателях» задайте приоритеты. Выберите кассу и откройте «Свойства» для смены режима. Покупатель резервирует товар, при отказе он возвращается. Стартовая касса у входа, оптовые продажи на складе. В «Рынке» сравните цены с конкурентами и запустите рекламу. Финансы открываются по балансу. Зарплаты и аренда начисляются непрерывно и списываются в полночь. Закупки и строительство видны в разделе «Управление → Финансы».</small></details><small>Щелчок — выбор, Shift или «Группа» — несколько объектов. Двойной щелчок — в центр. Правая кнопка или удержание — действия. Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд. В «Сохранениях» доступны три слота и перенос через JSON.</small>'+sec(btn('Новая игра','restart()'))
 if(tab===12)s+=networkView();if(tab===11)s+=cityView();if(tab===10)s+='<div id="contracts"></div>';panel.innerHTML=s;if(tab===7||tab===14){if(tab===7&&rack(edit))customMode();panel.scrollTop=0}if(tab===3){if(edit<0)templateSteps();else jobs[edit][2].forEach(a=>stepRow(...a))}hud()
 }
 function restart(){openTab(13);promptSave('Начать заново? Текущая игра останется в резервной копии.',()=>replaceGame(JSON.parse(initial)))}
@@ -1594,20 +1606,199 @@ if(tab===5){$('capacity').textContent=summary();G.items.forEach((a,i)=>$('i'+i).
 function valid(o){if(!o||split(o)||(!moving&&G.money<D[o.t][2]))return false;for(let x=o.x;x<o.x+o.w;x++)for(let y=o.y;y<o.y+o.h;y++)if(!inside(x,y)||hit(x,y,moving)||occupied(x,y)||y===15&&[14,15].includes(x))return false;return true}
 function point(e){pointer=[(e.clientX-ox)/z,(e.clientY-oy)/z];return [Math.floor((e.clientX-ox)/z),Math.floor((e.clientY-oy)/z)]}
 function ghost(){if(!hover||tool<0&&!moving)return;return obj(moving?moving.t:tool,...hover,rot)}
-cv.onpointerdown=e=>{drag=[e.clientX,e.clientY,ox,oy];cv.setPointerCapture(e.pointerId)}
-cv.onpointermove=e=>{hover=point(e);if(drag){ox=drag[2]+e.clientX-drag[0];oy=drag[3]+e.clientY-drag[1]}}
+// Selection belongs to the viewport, never to a saved enterprise.
+const starterTill={x:17,y:12,w:2,h:1}
+function present(a){
+ return a===starterTill?G.shop.installed:G.objs.includes(a)||G.people.includes(a)||G.shop.line.includes(a)
+}
+function bounds(a){
+ if(a.w)return a
+ let b=a.path?.[0]||a,f=a.f||0
+ if(a.pos!=null&&!a.phase){
+  let i=Math.floor(a.pos),p=lane[i],q=lane[i+1]||p
+  return {x:p[0]+(q[0]-p[0])*(a.pos-i),y:p[1]+(q[1]-p[1])*(a.pos-i),w:1,h:1}
+ }
+ return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,w:1,h:1}
+}
+function targetAt(x,y){
+ let contains=a=>{let b=bounds(a);return x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h}
+ return G.people.find(contains)||G.shop.line.find(contains)||hit(x,y)||(G.shop.installed&&contains(starterTill)?starterTill:null)
+}
+function titleOf(a){
+ if(a===starterTill)return 'Касса у входа'
+ if(G.people.includes(a))return a.n
+ if(G.shop.line.includes(a))return 'Покупатель № '+a.id
+ return T[a.t]+(a.rid?' № '+a.rid:'')
+}
+function hintOf(a){
+ if(a===starterTill)return G.shop.open?'Вход открыт':'Вход закрыт'
+ if(G.people.includes(a))return a.state
+ if(G.shop.line.includes(a))return stage(a)
+ if([0,5].includes(a.t))return detail(a)
+ if(a.sale)return G.recipes[a.sale.i][0]+' · '+a.units+' шт.'
+ if(a.t===15)return a.staff?'С кассиром':'Самообслуживание'
+ return a.w+' × '+a.h+' кл.'
+}
+function closeMapMenu(){
+ view.menu=false;$('mapMenu').hidden=true
+}
+function clearMap(){
+ clearTimeout(view.timer);drag=null;view.last=null;view.over=null;view.multi=false;view.items=[]
+ closeMapMenu();$('selection').hidden=true;$('mapHint').hidden=true;cv.style.cursor=''
+}
+function allDisplays(){return view.items.length>0&&view.items.every(a=>a.t>=10&&a.t<15)}
+function mapActions(extra){
+ let a=view.items[0],single=view.items.length===1
+ if(!a)return ''
+ let html=single?btn(a===starterTill||G.shop.line.includes(a)?'Покупатели':G.people.includes(a)?'Команда':'Свойства','showSelected()'):
+ allDisplays()?btn('Настроить группу','showSelected()'):''
+ html+=btn('В центр','focusMap()')
+ if(extra&&single&&G.objs.includes(a)){
+  html+=btn('Перенести','moveSelected()')
+  if(a.t===0||a.t===5)html+=btn('Склад','openTab(5)')
+  if(a.t>=10)html+=btn('Торговля','openTab(7)')
+ }
+ return html
+}
+function selectionBar(){
+ closeMapMenu()
+ let el=$('selection'),a=view.items[0]
+ el.hidden=!a
+ if(!a)return
+ el.style.left=(usableWidth()/2)+'px'
+ el.style.maxWidth=(usableWidth()-16)+'px'
+ el.innerHTML='<strong>'+esc(view.items.length===1?titleOf(a):'Выбрано · '+view.items.length)+'</strong>'+mapActions(false)+
+ '<button aria-pressed="'+view.multi+'" class="'+(view.multi?'on':'')+'" onclick="view.multi=!view.multi;selectionBar()" title="Добавлять и исключать объекты · Shift">Группа</button>'+
+ '<button aria-label="Действия с выделением" onclick="mapMenu(event.clientX,event.clientY)">•••</button><button aria-label="Снять выделение" onclick="clearMap()">×</button>'
+}
+function selectMap(a,add=false){
+ if(!a)return clearMap()
+ $('mapHint').hidden=true;view.over=null
+ if(!add)view.items=[a]
+ else if(view.items.includes(a))view.items=view.items.filter(t=>t!==a)
+ else view.items.push(a)
+ if(!view.items.length)view.multi=false
+ selectionBar()
+}
+function mapMenu(x,y){
+ if(!view.items.length)return
+ let menu=$('mapMenu'),a=view.items[0]
+ view.menu=true;$('mapHint').hidden=true;menu.hidden=false
+ menu.innerHTML='<strong>'+esc(view.items.length===1?titleOf(a):'Выбрано · '+view.items.length)+'</strong>'+
+ (view.items.length===1?'<small>'+esc(hintOf(a))+'</small>':'')+mapActions(true)+btn('Снять выделение','clearMap()')
+ menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px'
+ menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+'px'
+}
+function usableWidth(){return innerWidth-(tab>=0&&!panel.hidden&&innerWidth>850?386:0)}
+function focusMap(){
+ cv.onpointerleave();closeMapMenu();view.last=null
+ let boxes=view.items.filter(present).map(bounds)
+ if(!boxes.length)return clearMap()
+ let x=Math.min(...boxes.map(a=>a.x)),y=Math.min(...boxes.map(a=>a.y))
+ let w=Math.max(...boxes.map(a=>a.x+a.w))-x,h=Math.max(...boxes.map(a=>a.y+a.h))-y
+ let top=innerWidth<=760?94:66,height=Math.max(80,innerHeight-top-180),width=usableWidth()
+ z=Math.max(4,Math.min(z,(width-30)/w,height/h))
+ ox=Math.round(width/2-z*(x+w/2));oy=Math.round(top+height/2-z*(y+h/2))
+}
+function showSelected(){
+ let list=view.items.slice(),a=list[0]
+ if(!a||!list.every(present))return clearMap()
+ if(allDisplays()){
+  openTab(7,a.rid)
+  for(let o of list.slice(1))$('copy'+o.rid).checked=true
+  if(list.length>1){$('copy'+list[1].rid).closest('details').open=true;say('Проверьте настройки первого объекта перед применением')}
+ }else if(G.people.includes(a)){
+  let i=G.people.indexOf(a);openTab(1);$('p'+i).scrollIntoView({block:'center'})
+ }else if(G.objs.includes(a))openTab(14,G.objs.indexOf(a))
+ else openTab(7)
+}
+function moveSelected(){
+ let a=view.items[0]
+ if(!G.objs.includes(a))return clearMap()
+ if(a.res||a.picked||a.incoming||a.t>=10&&rackBusy(a)||G.people.some(p=>p.target===a.x+a.y*W()))return say('Объект занят или зарезервирован')
+ openTab(0);pick(-1);moving=a;rot=a.r
+}
+function mapHover(e){
+ let a=tab===0||drag||view.menu||e.pointerType==='touch'?null:targetAt(...pointer)
+ view.over=a;cv.style.cursor=drag?.pan?'grabbing':a?'pointer':tab===0?'crosshair':'grab'
+ let el=$('mapHint');el.hidden=!a
+ if(!a)return
+ el.textContent=titleOf(a)+' · '+hintOf(a)
+ el.style.left=Math.max(6,Math.min(innerWidth-el.offsetWidth-6,e.clientX+16))+'px'
+ el.style.top=Math.max(6,Math.min(innerHeight-el.offsetHeight-6,e.clientY+18))+'px'
+}
+function paintSelection(){
+ if(view.items.some(a=>!present(a))){view.items=view.items.filter(present);if(view.items.length)selectionBar();else clearMap()}
+ if(view.over&&(!present(view.over)||!pointer||targetAt(...pointer)!==view.over)){view.over=null;$('mapHint').hidden=true}
+ function outline(a,color,selected){
+  let b=bounds(a),x=b.x*16,y=b.y*16,w=b.w*16,h=b.h*16
+  c.strokeStyle=color;c.lineWidth=(selected?2:1)*16/z
+  c.strokeRect(x,y,w,h)
+  if(selected)for(let dx of [0,w])for(let dy of [0,h])r(x+dx-1,y+dy-1,2,2,color)
+ }
+ if(view.over)outline(view.over,'#ffe0a0',false)
+ for(let a of view.items)outline(a,view.items.length>1?'#88f0bd':'#7bdaff',true)
+ if(moving)outline(moving,'#ffbf75',true)
+}
+function cancelMap(){
+ clearTimeout(view.timer);drag=null;hover=null
+ if(view.menu)return closeMapMenu()
+ if(moving){moving=null;say('Перенос отменён');return}
+ if(view.items.length)return clearMap()
+ if(tab>=0)openTab(-1)
+}
+cv.oncontextmenu=e=>e.preventDefault()
+cv.onpointerdown=e=>{
+ if(drag||e.isPrimary===false)return
+ point(e)
+ let d=drag={x:e.clientX,y:e.clientY,ox,oy,id:e.pointerId,button:e.button,a:targetAt(...pointer),closed:view.menu}
+ closeMapMenu();cv.setPointerCapture(e.pointerId)
+ if(e.pointerType==='touch'&&tab!==0&&d.a)view.timer=setTimeout(()=>{
+  if(drag!==d||d.pan||!present(d.a))return
+  d.long=true;selectMap(d.a);mapMenu(d.x,d.y)
+ },500)
+}
+cv.onpointermove=e=>{
+ if(drag){
+  let d=drag;if(e.pointerId!==d.id||d.long)return
+  let dx=e.clientX-d.x,dy=e.clientY-d.y
+  if(Math.hypot(dx,dy)>5){d.pan=true;clearTimeout(view.timer);view.last=null}
+  if(d.pan){ox=d.ox+dx;oy=d.oy+dy}
+ }
+ hover=point(e);mapHover(e)
+}
+cv.onpointerleave=()=>{view.over=null;hover=null;$('mapHint').hidden=true}
 cv.onpointerup=e=>{
-if(!drag)return;let far=Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>5;drag=null;if(far)return;
-hover=point(e);let [x,y]=hover,o=hit(x,y);
+ let d=drag
+ if(!d||d.id!==e.pointerId)return
+ clearTimeout(view.timer);drag=null;cv.style.cursor=''
+ if(d.pan||d.long||d.button===1||Math.hypot(e.clientX-d.x,e.clientY-d.y)>5)return
+ hover=point(e)
+ if(d.button===2){
+  if(tab===0||!d.a||!present(d.a))return cancelMap()
+  if(!view.items.includes(d.a))selectMap(d.a)
+  return mapMenu(e.clientX,e.clientY)
+ }
+ if(d.closed||d.button!==0)return
+ if(tab===0)return buildClick()
+ let a=d.a
+ if(!a||!present(a))return clearMap()
+ if(view.multi||e.shiftKey){view.last=null;return selectMap(a,true)}
+ let double=view.last?.a===a&&e.timeStamp-view.last.time<380
+ selectMap(a);view.last={a,time:e.timeStamp}
+ if(double)focusMap()
+}
+cv.onpointercancel=()=>{clearTimeout(view.timer);drag=null;cv.onpointerleave();cv.style.cursor=''}
+cv.onwheel=e=>{e.preventDefault();closeMapMenu();scale(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY);hover=point(e);mapHover(e)}
+function buildClick(){
+let [x,y]=hover,o=hit(x,y);
 if(o?.t===15&&(tab!==0||tool>=0))return openTab(14,G.objs.indexOf(o))
 if(tab===0&&tool>=0&&o?.t>=10)return openTab(7,o.rid)
 if(tab===0&&tool>=0&&tool<7&&o)return openTab(14,G.objs.indexOf(o))
-if(tab!==0){if(o?.t>=10)return openTab(7,o.rid);if(G.shop.installed&&zone(x,y))return openTab(7);let i=G.people.findIndex(p=>p.x===x&&p.y===y);if(i>=0){openTab(1);$('p'+i).scrollIntoView({block:'center'})}else if(o)openTab(14,G.objs.indexOf(o));return}
 if(tool>=7&&tool<=9||tool===-2&&!o)return buildEdge();if(tool<0&&!moving){if(!o)return;if(G.people.some(p=>p.target===o.x+o.y*W())||o.t===8&&occupied(x,y))return say('Объект занят');if(o.k&&(tool===-2||o.res||o.picked||o.incoming))return say('Тара занята');if(o.t>=10&&(rackBusy(o)||tool===-2&&o.units))return say("Завершите обслуживание и освободите выкладку");if(tool===-2)G.objs.splice(G.objs.indexOf(o),1);else{moving=o;rot=o.r}return}
 let a=ghost();if(!valid(a))return say('Место занято или не хватает денег')
 if(moving){if(moving.t>=10&&rackBusy(moving))return say("Объект занят");if(moving.res||moving.picked||moving.incoming)return say("Тара зарезервирована");if(G.people.some(p=>p.target===moving.x+W()*moving.y||moving.t===8&&occupied(moving.x,moving.y)))return say('Объект занят');Object.assign(moving,a);moving=null}else{if(a.t>=10)prepareRack(a);G.objs.push(a);account('build',D[a.t][2],T[a.t])}}
-cv.onpointercancel=()=>drag=null;cv.onwheel=e=>{e.preventDefault();scale(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY)}
-onkeydown=e=>{if(e.code==='Escape'){openTab(-1);return}if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.code==='KeyR')rot=(rot+1)%4;if(e.code==='KeyF')full();if(e.code==='Space'){e.preventDefault();velocity(speed?0:1)}}
+onkeydown=e=>{if(e.code==='Escape'){cancelMap();return}if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.code==='KeyR')rot=(rot+1)%4;if(e.code==='KeyF')full();if(e.code==='Space'){e.preventDefault();velocity(speed?0:1)}}
 let ink='#182331'
 function r(x,y,w,h,k){c.fillStyle=k;c.fillRect(x,y,w,h)}
 function box(x,y,w,h,k,l){r(x,y,w,h,ink);r(x+1,y+1,w-2,h-2,k);r(x+1,y+1,w-2,2,l)}
@@ -1693,7 +1884,8 @@ let next=p.path[0]||p,x=Math.round(16*(p.x+(next.x-p.x)*p.f)),y=Math.round(16*(p
 if(routes)for(let a of p.path)r(a.x*16+7,a.y*16+7,2,2,col);
 person(p,i,x,y,col);if(p.working){r(x,y-4,16,3,ink);r(x+1,y-3,14*(1-Math.max(0,p.wait)/(p.rest?6:p.queue[p.step][1])),1,col)}
 })
-if(tab===0&&hover){if(tool>=7&&tool<=9||tool===-2&&!hit(...hover)){let a=snap();for(let k of a.keys)wall(k,0,a.ok?'#68f7aeaa':'#f56c5caa')}else{let o=ghost();if(o){c.globalAlpha=.6;sprite(o);c.globalAlpha=1;r(o.x*16,o.y*16,o.w*16,o.h*16,valid(o)?'#63ff9955':'#ff414188')}else r(hover[0]*16,hover[1]*16,16,16,'#ffb56666')}}
+paintSelection()
+if(tab===0&&hover&&!drag?.pan){if(tool>=7&&tool<=9||tool===-2&&!hit(...hover)){let a=snap();for(let k of a.keys)wall(k,0,a.ok?'#68f7aeaa':'#f56c5caa')}else{let o=ghost();if(o){c.globalAlpha=.6;sprite(o);c.globalAlpha=1;r(o.x*16,o.y*16,o.w*16,o.h*16,valid(o)?'#63ff9955':'#ff414188')}else r(hover[0]*16,hover[1]*16,16,16,'#ffb56666')}}
 c.restore()}
 let last=performance.now(),ui=0
 function frame(t){let dt=Math.min(.15,(t-last)/1000)*speed;last=t;while(dt>0){let d=Math.min(dt,.04);simulate(d);dt-=d}draw();if(t-ui>250){hud();ui=t}requestAnimationFrame(frame)}
