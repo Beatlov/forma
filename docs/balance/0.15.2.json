@@ -1,0 +1,73 @@
+{
+  "version": "0.15.2",
+  "choices": [
+    45,
+    63,
+    29
+  ],
+  "skipped": 68,
+  "paid": 8978,
+  "profit": 25678,
+  "flow": 47122,
+  "revenue": 56100,
+  "seed": 90,
+  "seconds": 600,
+  "step": 0.05,
+  "processes": 48,
+  "retailSales": 45,
+  "retailRub": 56100,
+  "missed": {},
+  "stock": [
+    0,
+    3
+  ],
+  "cashRub": 297122,
+  "channel0": {
+    "contacts": 8,
+    "visits": 2,
+    "sales": 2,
+    "fee": 600,
+    "net": 2360
+  },
+  "channel1": {
+    "contacts": 20,
+    "visits": 3,
+    "sales": 3,
+    "fee": 1600,
+    "net": 2840
+  },
+  "supply": {
+    "finished": 5,
+    "purchases": 1040
+  },
+  "city": {
+    "afterTwoMoves": 226000,
+    "finished": 4,
+    "afterSale": 180000
+  },
+  "network": {
+    "sites": 3,
+    "done": 4,
+    "money": 190600,
+    "rent": 408000
+  },
+  "saves": {
+    "manual": 3,
+    "branches": 3,
+    "day": 1,
+    "cash": 196600
+  },
+  "display": {
+    "sales": 4,
+    "revenue": 7000,
+    "refusals": {
+      "Нет обслуживания": 1
+    }
+  },
+  "hall": {
+    "basketRub": 1900,
+    "items": 2,
+    "staffedReceipts": 1,
+    "returned": 2
+  }
+}
