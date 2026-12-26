@@ -60,7 +60,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.15.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.15.1',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -317,6 +317,65 @@ shopper=arrival('000');checkout(shopper);assert(shopper.ok);assert.equal(shelf.u
 assert.equal(G.shop.revenue,7000);audit()
 shelf.units=2;assert.throws(()=>decodeGame(packGame('Ошибка')));shelf.units=0
 snapshot.display={sales:G.shop.sales,revenue:G.shop.revenue,refusals:G.shop.lost}
+// Floor routing, held inventory and checkout transactions.
+G=JSON.parse(initial);G.shop.open=false;G.shop.installed=false
+function fixture(t,x,y){
+ let o=obj(t,x,y);prepareRack(o);G.objs.push(o);return o
+}
+function customer(i=0,limit=60){
+ let o=bestRack(i),v={id:++G.shop.seq,item:i,price:retailPrice(i),budget:5000,pos:0,left:1,limit,time:0}
+ if(o)v.rid=o.rid
+ G.shop.line.push(v);enterHall(v);return v
+}
+let till=fixture(15,8,11),near=fixture(10,6,6),other=fixture(10,10,6)
+for(let [i,o] of [near,other].entries()){
+ o.sale={i,price:900+i*100,mode:'000',cap:1,auto:false,sample:false}
+ o.units=1
+}
+assert.equal(tills().length,1);assert.equal(displays().length,2)
+let buyer=customer()
+assert(buyer.path.length)
+for(let t=0;t<600&&buyer.phase!=='queue';t++)retailTick(.05)
+assert.equal(buyer.cart.length,2);assert.equal(near.held,1);assert(!stockFor(0))
+assert(rackBusy(near)&&tillBusy(till))
+let packetHall=packGame('Очередь')
+other.held=0;assert.throws(()=>decodeGame(packGame('Сбой резерва')))
+G=decodeGame(packetHall);buyer=G.shop.line[0]
+let cashBefore=G.money
+for(let t=0;t<600&&!buyer.end;t++)retailTick(.05)
+assert(buyer.ok);finishVisit(buyer,null)
+assert.equal(G.money,cashBefore+1900);assert.equal(G.shop.sales,1)
+assert.equal(rack(2).units,0);assert.equal(rack(3).units,0)
+assert.equal(G.books.days[0].retail,1900)
+assert.equal(tills()[0].receipts,1)
+rack(2).units=1
+let abandoned=customer()
+for(let t=0;t<600&&!abandoned.cart.length;t++)retailTick(.05)
+assert.equal(rack(2).held,1)
+abandoned.limit=0;retailTick(.05)
+assert.equal(rack(2).held,0);assert.equal(rack(2).units,1)
+for(let x=6;x<8;x++)for(let y of [6,7])G.edges[edge(x,y,0)]=7
+for(let x of [6,8])G.edges[edge(x,6,1)]=7
+assert.equal(customer().end,'Нет прохода к товару')
+let alt=fixture(10,10,8);alt.sale={...rack(2).sale,price:1100};alt.units=1
+assert.equal(customer().rid,alt.rid)
+G=JSON.parse(initial);G.shop.open=false;G.shop.installed=false
+till=fixture(15,8,11);till.staff=true
+assert(put('g0',4));G.recipes[0][6]=4
+let first=customer(),second=customer()
+retailTick(.05)
+assert.equal(first.rank,0);assert.equal(second.rank,1)
+assert.notDeepEqual(first.path.at(-1),second.path.at(-1))
+assert.equal(G.recipes[0][6],2);audit()
+G=decodeGame(packGame('Склад'));first=G.shop.line[0];second=G.shop.line[1]
+finishVisit(second,'Очередь');assert.equal(G.recipes[0][6],3)
+worker=G.people[0];worker.cashier=true;G.roles[worker.role][2]=[]
+for(let t=0;t<1000&&!first.end;t++){tick(worker,.05);retailTick(.05);if(t%50===0)decodeGame(packGame('Кассир'))}
+assert(first.ok);assert.equal(tills()[0].receipts,1);assert.equal(G.recipes[0][6],3);audit()
+let self=fixture(15,12,13)
+assert.equal(customer().phase,'take');retailTick(.05);assert.equal(G.shop.line.at(-1).counter,self.rid)
+openTab(14,G.objs.indexOf(self));toggleTill(G.objs.indexOf(self));assert(!self.staff)
+snapshot.hall={basketRub:1900,items:2,staffedReceipts:tills()[0].receipts,returned:2}
 snapshot
 ` ,ctx,{timeout:30000})
 console.log(JSON.stringify(report,null,2))

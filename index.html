@@ -6,8 +6,8 @@
 <canvas id="map"></canvas><header><b>ФОРМА</b><span id="clock"></span><button id="cash" onclick="openTab(8)" title="Финансы"></button><div id="speeds"></div><button onclick="full()" title="Полный экран">⛶</button><button onclick="openTab(6)">☰</button></header>
 <button hidden id="stockAlert" onclick="openTab(5)"></button><div id="tip"></div><div id="zoom"><button onclick="scale(.8)">−</button><button onclick="fit()">Обзор</button><button onclick="scale(1.25)">+</button></div><footer id="nav"></footer><aside id="panel"></aside><div id="note"></div>
 <script>
-const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>(Math.round(n)||0).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра','Покупатели','Финансы','Рынок','Заказы','Город','Филиалы','Сохранения'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно','Открытый стеллаж','Закрытая витрина','Прилавок','Подиум','Напольная выкладка'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400],[2,1,4000],[2,1,6500],[2,1,5000],[2,2,3500],[2,2,1000]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=()=>G.site?district().w:30,H=16;
-const sizes=[[48,32],[48,24],[32,32],[32,22],[48,26],[14,14],[14,14],[16,4],[32,4],[32,4],[32,16],[32,16],[32,16],[32,32],[32,32]]
+const $=id=>document.getElementById(id),cv=$('map'),c=cv.getContext('2d'),panel=$('panel'),fmt=n=>(Math.round(n)||0).toLocaleString('ru-RU')+' ₽',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),btn=(s,f,on=false)=>'<button class="'+(on?'on':'')+'" onclick="'+f+'">'+s+'</button>',tabs=['Строить','Команда','Должности','Процессы','Рецепты','Склад','Игра','Покупатели','Финансы','Рынок','Заказы','Город','Филиалы','Сохранения','Свойства'],T=['Паллета','Верстак','Станок','Стол с ПК','Диван','Коробка','Растение','Стена','Дверь','Окно','Открытый стеллаж','Закрытая витрина','Прилавок','Подиум','Напольная выкладка','Касса'],D=[[3,2,8000],[3,2,12000],[2,2,32000],[2,2,15000],[3,2,9000],[1,1,600],[1,1,900],[1,1,500],[2,1,2500],[2,1,1400],[2,1,4000],[2,1,6500],[2,1,5000],[2,2,3500],[2,2,1000],[2,1,6000]],colors=['#53b9e8','#ef9151','#b196ee','#79c98b','#ed8eab'],W=()=>G.site?district().w:30,H=16;
+const sizes=[[48,32],[48,24],[32,32],[32,22],[48,26],[14,14],[14,14],[16,4],[32,4],[32,4],[32,16],[32,16],[32,16],[32,32],[32,32],[32,16]]
 const sizeText=i=>sizes[i].map(n=>(n*100/32).toLocaleString('ru-RU',{maximumFractionDigits:1})).join(' × ')+' см'
 let G={money:250000,time:0,done:0,items:[['Доска',120,150],['Крепёж',20,240],['Лак',80,70]],recipes:[['Стол',1,[4,8,1],2200,7,false,0],['Полка',1,[2,4,0],900,4,false,0],['Чертёж',3,[0,0,0],1200,8,true,0]],jobs:[['Сборка стола',0,[[0,1],[2,3],[1,7],[0,1]]],['Сборка полки',1,[[0,1],[1,4],[0,1]]],['Проектирование',2,[[3,8]]]],roles:[['Столяр',75000,[0,1]],['Сборщик',62000,[1]],['Дизайнер',85000,[2]]],people:[],objs:[]};
 let speed=1,tab=-1,tool=1,rot=0,grid=false,routes=false,hover,drag,moving,ox,oy,z,toast,edit=-1;
@@ -157,9 +157,10 @@ G.recipes.forEach((r,i)=>r[7]=[0,i?8:4])
 const lane=[[11,18],[12,18],[13,18],[14,18],[14,17],[14,16],[14,15],[14,14],[14,13],[15,13],[16,13],[17,13],[17,14],[16,14],[15,14],[15,15],[15,16],[15,17],[16,17],[17,17],[18,17],[19,17],[20,17]]
 const desk=11,zone=(x,y)=>inside(x,y)&&(lane.some(a=>a[0]===x&&a[1]===y)||(x===17||x===18)&&y===12)
 const modes=['Самообслуживание','Через продавца','По образцу'],plans=['000','101','010']
-const displays=()=>G.objs.filter(o=>o.t>=10),rack=id=>displays().find(o=>o.rid===id)
+const displays=()=>G.objs.filter(o=>o.t>=10&&o.t<15),rack=id=>displays().find(o=>o.rid===id)
 function prepareRack(o){
- o.rid=1+Math.max(0,...displays().map(a=>a.rid||0))
+ o.rid=G.shop.lastObject=1+Math.max(G.shop.lastObject||0,...G.objs.map(a=>a.rid||0))
+ o.since=G.time
  o.units=0
 }
 function compatible(t,m){
@@ -173,7 +174,7 @@ function defaultMode(t,m=G.shop.standard){
 function modeName(m){return modes[plans.indexOf(m)]||'Свой'}
 function availableAt(o){
  let f=o.sale
- return o.units>0&&(f.mode[1]!=='1'||G.recipes[f.i][6]>0||f.sample)
+ return o.units>(o.held||0)&&(f.mode[1]!=='1'||G.recipes[f.i][6]>0||f.sample)
 }
 function locations(i){return displays().filter(o=>o.sale?.i===i)}
 function bestRack(i){return locations(i).filter(availableAt).sort((a,b)=>a.sale.price-b.sale.price)[0]}
@@ -189,7 +190,7 @@ function requestHelp(v){
 }
 function displayCheckout(v){
  let o=rack(v.rid),m=v.mode
- if(!o?.units)return result(v,'Нет на витрине')
+ if(!o?.units||o.units<=(o.held||0))return result(v,'Нет на витрине')
  if(requestHelp(v))return
  if(m[1]==='2'&&!G.recipes[v.item][6])return
  if(m[1]!=='0'&&!takeOne(v.item)){
@@ -199,6 +200,7 @@ function displayCheckout(v){
  result(v,null)
 }
 function stage(v){
+ if(v.phase)return v.end?'Выход':v.phase==='shelf'?'К витрине № '+v.rid:v.phase==='queue'?'Касса '+(v.counter?'№ '+v.counter:'у входа')+' · '+(v.rank+1)+' в очереди':requestHelp(v)||'Получение товара'
  if(v.pos!==desk)return 'В очереди'
  return requestHelp(v)||(v.mode?.[1]==='2'&&!G.recipes[v.item][6]?'Ждёт выпуск':v.mode?.[2]==='2'?'Оплата при выдаче':v.charged?'Выдача':'Оплата на кассе')
 }
@@ -214,6 +216,10 @@ function finishCarry(task,abort){
 function retailWork(p){
  let task=p.retailTask
  if(task){
+  if(task.cash){
+   if(G.shop.line.some(v=>!v.end&&v.id===task.cash))return true
+   p.retailTask=null;p.target=null;p.e=Math.max(0,p.e-1);return true
+  }
   let o=rack(task.id),v=G.shop.line.find(a=>a.id===task.visit&&!a.end)
   p.target=null
   if(o?.sale&&task.bin!=null&&!task.arrived){
@@ -225,24 +231,28 @@ function retailWork(p){
   }else if(v&&requestHelp(v))v[v.mode[0]==='1'&&!v.advised?'advised':'charged']=true
   p.retailTask=null;p.e=Math.max(0,p.e-1);p.wait=.3;p.state='Готов';return true
  }
- if(!p.seller&&!p.loader)return false
- let v=G.shop.line.find(v=>!v.end&&v.pos===desk&&requestHelp(v))
+ for(let duty of [[0,1,2],[1,0,2],[2,0,1]][p.priority||0]){
+ if(duty===0&&cashierWork(p))return true
+ if(duty===1&&p.seller){
+ let v=G.shop.line.find(v=>!v.end&&servicePoint(v)&&requestHelp(v)&&!G.people.some(q=>q.retailTask?.visit===v.id))
  if(p.seller&&v&&!G.people.some(q=>q.retailTask?.visit===v.id)){
   let o=rack(v.rid)
   if(o&&route(p,o.t,o.x+W()*o.y)){
    p.retailTask={id:o.rid,visit:v.id};p.state=requestHelp(v);p.wait=1;return true
   }
  }
- if(p.loader)for(let o of displays().sort((a,b)=>a.units-b.units)){
+ }
+ if(duty===2&&p.loader)for(let o of displays().sort((a,b)=>a.units-b.units)){
   let f=o.sale
   if(!f||o.units>=f.cap||!f.auto&&!o.manual||G.people.some(q=>q.retailTask?.id===o.rid))continue
   for(let b of bins())if(b.k==='g'+f.i&&b.qty&&route(p,b.t,b.x+W()*b.y)){
    p.retailTask={id:o.rid,bin:b.x+W()*b.y};p.state='За товаром';return true
   }
  }
+ }
  return false
 }
-function rackBusy(o){return G.people.some(p=>p.retailTask?.id===o.rid)||G.shop.line.some(v=>!v.end&&v.rid===o.rid)}
+function rackBusy(o){return o.t===15?tillBusy(o): G.people.some(p=>p.retailTask?.id===o.rid)||G.shop.line.some(v=>!v.end&&(v.rid===o.rid||v.cart?.some(a=>a.rid===o.rid)))}
 function unload(id){
  let o=rack(id)
  if(rackBusy(o))return say('Выкладка занята')
@@ -306,25 +316,247 @@ function rackEditor(o){
 function floorPanel(){
  let list=displays()
  return sec('<b>Выкладка</b><small>Поставьте оборудование в «Строить». Назначьте пополнение и обслуживание ниже. Без выкладки товар продаётся со склада.</small>'+list.map(o=>btn(rackTitle(o)+'<small>'+(o.sale?esc(G.recipes[o.sale.i][0])+' · '+modeName(o.sale.mode)+' · '+fmt(o.sale.price)+' · <span id="units'+o.rid+'"></span>':'Настроить')+'</small>','openTab(7,'+o.rid+')')).join('')+
- '<details><summary>Обязанности сотрудников</summary>'+G.people.map((p,i)=>'<b>'+esc(p.n)+'</b>'+['loader','seller'].map((k,j)=>'<label><input type="checkbox" '+(p[k]?'checked':'')+' onchange="G.people['+i+'].'+k+'=this.checked"> '+['Пополнение','Обслуживание'][j]+'</label>').join('')).join('')+'</details>')
+ '<details><summary>Обязанности сотрудников</summary>'+G.people.map((p,i)=>'<b>'+esc(p.n)+'</b>'+['loader','seller','cashier'].map((k,j)=>'<label><input type="checkbox" '+(p[k]?'checked':'')+' onchange="G.people['+i+'].'+k+'=this.checked"> '+['Пополнение','Обслуживание','Касса'][j]+'</label>').join('')+'<label>Порядок работ<select onchange="G.people['+i+'].priority=+this.value">'+opt([['Касса → продавец → выкладка'],['Продавец → касса → выкладка'],['Выкладка → касса → продавец']],p.priority||0)+'</select></label>').join('')+'</details>')
+}
+
+// Floor simulation. Coordinates survive changes to the width of the building.
+const tills=()=>G.objs.filter(o=>o.t===15)
+const counters=()=>[...(G.shop.installed?[{rid:0,x:17,y:12,w:2,h:1}]:[]),...tills()]
+const entrance={x:14,y:15},exitDoor={x:15,y:15}
+function aisle(p){
+ return inside(p.x,p.y)&&!hit(p.x,p.y)&&!(G.shop.installed&&p.y===12&&[17,18].includes(p.x))
+}
+function beside(a,o){
+ return dirs.some(([dx,dy])=>{
+  let x=a.x+dx,y=a.y+dy
+  return x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h&&!blocked(a.x,a.y,x,y)
+ })
+}
+function walkFrom(p,to){
+ let q=[{x:p.x,y:p.y}],seen=new Set([p.x+p.y*W()])
+ for(let a of q){
+  if(to.w?beside(a,to):a.x===to.x&&a.y===to.y){
+   let path=[]
+   while(a.prev){path.push({x:a.x,y:a.y});a=a.prev}
+   return path.reverse()
+  }
+  for(let [dx,dy] of dirs){
+   let x=a.x+dx,y=a.y+dy,key=x+y*W()
+   if(!seen.has(key)&&aisle({x,y})&&!blocked(a.x,a.y,x,y)){
+    seen.add(key);q.push({x,y,prev:a})
+   }
+  }
+ }
+ return null
+}
+function pickDisplay(v,i,limit){
+ let options=[]
+ for(let o of locations(i)){
+  if(!availableAt(o)||o.sale.price>limit)continue
+  let path=walkFrom(v,o)
+  if(path)options.push({o,path})
+ }
+ return options.sort((a,b)=>a.o.sale.price-b.o.sale.price||a.path.length-b.path.length)[0]
+}
+function visitDisplay(v,o,path){
+ v.rid=o.rid;v.mode=o.sale.mode;v.sample=o.sale.sample;v.price=o.sale.price
+ v.path=path;v.phase='shelf';v.advised=false;v.charged=false
+}
+function enterHall(v){
+ G.shop.uid??=G.nextShop=1+Math.max(G.nextShop||0,...[G,...G.branches].map(b=>b.shop.uid||0))
+ Object.assign(v,entrance,{phase:'take',path:[],cart:[],f:0,waiting:0,limit:v.limit+20,op:G.shop.uid+'-'+v.id})
+ if(v.rid){
+  let choice=pickDisplay(v,v.item,v.budget)
+  if(!choice)return finishVisit(v,'Нет прохода к товару')
+  visitDisplay(v,choice.o,choice.path)
+ }
+}
+function holdItem(v){
+ let o=rack(v.rid),a={i:v.item,price:v.price,rid:v.rid}
+ if(o&&!o.units)return false
+ if(!o||v.mode[1]!=='0'){
+  let b=bins().find(b=>b.k==='g'+v.item&&b.qty)
+  if(b){
+   b.picked=(b.picked||0)+1;takeOne(v.item,b);a.bin=[b.x,b.y]
+  }else if(!v.sample)return false
+ }
+ if(!a.bin){
+  if(!o||o.units<=(o.held||0))return false
+  o.held=(o.held||0)+1
+ }
+ v.cart.push(a)
+ return true
+}
+function finishVisit(v,reason){
+ if(v.end)return
+ let s=G.shop,total=0
+ for(let a of v.cart){
+  let o=rack(a.rid)
+  if(a.bin){
+   let b=hit(...a.bin)
+   b.picked--
+   if(reason){b.qty++;G.recipes[a.i][6]++}
+   tidy(b)
+  }else{
+   o.held--
+   if(!reason)o.units--
+  }
+  total+=a.price
+  if(o){
+   if(reason)o.missed=(o.missed||0)+1
+   else{o.sold=(o.sold||0)+1;o.turnover=(o.turnover||0)+a.price}
+  }
+ }
+ if(!reason&&v.counter!=null){
+  let o=v.counter?tills().find(o=>o.rid===v.counter):s
+  o.receipts=(o.receipts||0)+1
+ }
+ s.visits=(s.visits||0)+1;s.waited=(s.waited||0)+v.waiting
+ if(reason){
+  let o=rack(v.rid)
+  if(o&&!v.cart.some(a=>a.rid===v.rid))o.missed=(o.missed||0)+1
+  s.missed=(s.missed||0)+(total||v.price)
+ }
+ v.price=total||v.price
+ result(v,reason)
+ v.cart=[];v.phase='out';v.path=walkFrom(v,exitDoor)||[];v.f=0
+}
+function queueAt(id){
+ return G.shop.line.filter(v=>!v.end&&v.counter===id).sort((a,b)=>a.ticket-b.ticket)
+}
+function queuePlace(o,n){
+ let path=walkFrom(entrance,o)
+ if(!path)return null
+ return [entrance,...path].reverse()[n]
+}
+function joinQueue(v){
+ let best
+ for(let o of counters()){
+  let n=queueAt(o.rid).length,target=queuePlace(o,n)
+  if(!target)continue
+  let path=walkFrom(v,target)
+  if(!path)continue
+  let score=path.length+10*n+(o.staff&&!G.people.some(p=>p.cashier)?100:0)
+  if(!best||score<best.score)best={o,path,n,score}
+ }
+ if(!best)return finishVisit(v,'Нет доступной кассы')
+ let s=G.shop
+ s.ticket=(s.ticket||0)+1
+ Object.assign(v,{ticket:s.ticket,counter:best.o.rid,rank:best.n,path:best.path,phase:'queue'})
+}
+function servicePoint(v){return v.phase==='take'||!v.phase&&v.pos===desk}
+function hallTick(v,dt){
+ if(!v.end){
+  v.time+=dt
+  if(v.time>=v.limit)return finishVisit(v,v.phase==='queue'&&!v.rank&&tills().some(o=>o.rid===v.counter&&o.staff)&&!G.people.some(p=>p.retailTask?.cash===v.id)?'Нет кассира':v.phase==='take'?(requestHelp(v)?'Нет обслуживания':'Не дождался выпуска'):v.phase==='queue'?'Очередь':'Истекло время')
+ }
+ if(v.phase==='queue'){
+  let n=queueAt(v.counter).indexOf(v)
+  if(n!==v.rank){
+   let o=counters().find(o=>o.rid===v.counter),point=o&&queuePlace(o,n)
+   let path=point&&walkFrom(v,point)
+   if(!path)return finishVisit(v,'Нет прохода к кассе')
+   v.path=path;v.rank=n;v.f=0
+  }
+  if(n>0)v.waiting+=dt
+ }
+ if(v.path.length){
+  let a=v.path[0]
+  if(!aisle(a)||blocked(v.x,v.y,a.x,a.y)){
+   if(v.end){v.path=walkFrom(v,exitDoor)||[];return}
+   return finishVisit(v,'Проход перекрыт')
+  }
+  v.f+=dt*2.35
+  if(v.f>=1){Object.assign(v,v.path.shift());v.stride=1-(v.stride||0);v.f-=1}
+  return
+ }
+ if(v.end){v.gone=true;return}
+ if(v.phase==='shelf'){v.phase='take';return}
+ if(v.phase==='take'){
+  if(v.rid&&!beside(v,rack(v.rid)))return finishVisit(v,'Нет прохода к товару')
+  if(requestHelp(v)){v.waiting+=dt;return}
+  if(!holdItem(v)){
+   if(v.mode?.[1]==='2'){v.waiting+=dt;return}
+   return finishVisit(v,'Нет товара')
+  }
+  if(v.mode?.[2]==='1'||v.mode?.[2]==='2')return finishVisit(v,null)
+  if(v.cart.length===1){
+   for(let i=0;i<G.recipes.length;i++){
+    if(i===v.item||!offer(i).active||locked(i))continue
+    let choice=pickDisplay(v,i,v.budget-v.price)
+    if(choice?.o.sale.mode==='000'){
+     v.item=i;visitDisplay(v,choice.o,choice.path);return
+    }
+   }
+  }
+  return joinQueue(v)
+ }
+ if(v.rank)return
+ let o=v.counter?tills().find(o=>o.rid===v.counter):G.shop
+ if(!beside(v,v.counter?o:{x:17,y:12,w:2,h:1}))return finishVisit(v,'Нет прохода к кассе')
+ if(o.staff&&!G.people.some(p=>p.retailTask?.cash===v.id&&!p.path.length)){v.waiting+=dt;return}
+ o.busy=(o.busy||0)+dt
+ if((v.left-=dt)<=0)finishVisit(v,null)
+}
+function cashierWork(p){
+ if(!p.cashier)return false
+ for(let o of tills()){
+  let v=queueAt(o.rid)[0]
+  if(!v||!o.staff||v.path.length||G.people.some(q=>q.retailTask?.cash===v.id))continue
+  if(route(p,15,o.x+W()*o.y)){
+   p.retailTask={cash:v.id,id:o.rid};p.state='Касса № '+o.rid;return true
+  }
+ }
+ return false
+}
+function tillBusy(o){return queueAt(o.rid).length||G.people.some(p=>p.retailTask?.id===o.rid)}
+function registerView(o){
+ let s=G.shop,a=o.rid?o:s
+ return '<b>'+(o.rid?'Касса № '+o.rid:'У входа')+'</b> · '+(o.staff?'Кассир':'Самообслуживание')+
+ '<small>Очередь '+queueAt(o.rid).length+' · Чеки '+(a.receipts||0)+' · Загрузка '+Math.round(100*(a.busy||0)/Math.max(1,G.time-(a.since??0)))+'%'+(o.staff&&!G.people.some(p=>p.cashier)?' · Нет кассира':'')+(walkFrom(entrance,o)?'':' · Нет прохода')+'</small>'
+}
+function hallPanel(){
+ return sec('<b>Кассы</b><div id="registers"></div>'+btn('Разместить кассу · 6 000 ₽','openTab(0);pick(15)')+'<small>Выберите кассу на карте для смены режима. Чтобы убрать стартовую кассу, закройте вход и дождитесь выхода клиентов.</small>')
+}
+function hallStats(){
+ let s=G.shop
+ return '<small>Ожидание · '+((s.waited||0)/(s.visits||1)).toFixed(1)+' с · Упущено ≈ '+fmt(s.missed||0)+'</small>'+counters().map(registerView).join('')
+}
+function inspectObject(i){
+ let o=G.objs[i]
+ if(!o)return ''
+ let warning=walkFrom(entrance,o)?'Доступен от входа':'Нет прохода от входа'
+ let data=o.t===15?'<div id="tillInfo">'+registerView(o)+'</div>'+btn(o.staff?'Включить самообслуживание':'Назначить работу с кассиром','toggleTill('+i+')'):
+ [0,5].includes(o.t)?esc(detail(o)):G.people.some(p=>p.target===o.x+o.y*W())?'Занят сотрудником':'Свободен'
+ return sec('<b>'+T[o.t]+'</b><small>'+o.w+' × '+o.h+' кл. · '+(o.x+1)+', '+(o.y+1)+' · '+warning+'</small>'+data)+btn('Перенести','openTab(0);pick(-1);moving=G.objs['+i+'];rot=moving.r')+btn('К покупателям','openTab(7)')
+}
+function toggleTill(i){
+ let o=G.objs[i]
+ if(tillBusy(o))return say('Касса занята')
+ o.staff=!o.staff;render()
 }
 
 function retail(){return {open:true,installed:false,line:[],next:1,sales:0,revenue:0,stars:0,total:0,log:[],offers:{},seq:0,lost:{}}}
 function availableZone(){
  return !G.objs.some(o=>{for(let x=o.x;x<o.x+o.w;x++)for(let y=o.y;y<o.y+o.h;y++)if(zone(x,y))return true;return false})&&!G.people.some(p=>zone(p.x,p.y)||p.path.some(q=>zone(q.x,q.y)))&&!lane.some(([x,y],i)=>i&&inside(x,y)&&inside(...lane[i-1])&&blocked(x,y,...lane[i-1]))&&!blocked(17,12,17,13)
 }
-function installStore(){if(!availableZone())return say('Освободите отмеченные клетки и проход к кассе');G.shop.installed=true;G.shop.open=true;render()}
+function installStore(){if(G.shop.line.length)return say('Дождитесь выхода посетителей');if(!availableZone())return say('Освободите отмеченные клетки и проход к кассе');G.shop.installed=true;G.shop.open=true;render()}
 function closeStore(){let s=G.shop;if(s.line.length)return say('Дождитесь выхода посетителей');s.installed=false;render()}
 function offer(i){return G.shop.offers[i]||{active:true,price:G.recipes[i][3]}}
 function changePrice(i){G.shop.offers[i]={active:$('active'+i).checked,price:Math.max(1,num('value'+i))};say('Условия обновлены для новых посетителей');render()}
 function result(v,reason){
  let s=G.shop,ok=!reason,stars=ok?Math.max(2,Math.round(5-2*v.time/v.limit)):reason==='Очередь'?1:2
+ if(v.end)return
  if(ok){
  let ad=v.ad&&G.market.campaigns.find(a=>a.id===v.ad)
- if(ad){ad.sold++;ad.revenue+=v.price;ad.costs+=cost(G.recipes[v.item])}
- s.sales++;account('retail',v.price,'Розница · '+G.recipes[v.item][0],G.recipes[v.item]);s.revenue+=v.price}else s.lost[reason]=(s.lost[reason]||0)+1
+ if(ad){ad.sold++;ad.revenue+=v.cart?.[0]?.price??v.price;ad.costs+=cost(G.recipes[v.cart?.[0]?.i??v.item])}
+ s.sales++
+ if(v.cart){for(let a of v.cart)account('retail',a.price,'Чек '+v.op+' · '+G.recipes[a.i][0],G.recipes[a.i])}
+ else account('retail',v.price,'Розница · '+G.recipes[v.item][0],G.recipes[v.item])
+ s.revenue+=v.price
+ }else s.lost[reason]=(s.lost[reason]||0)+1
  s.total++;s.stars+=stars;v.end=reason||'Куплено';v.ok=ok
- s.log.unshift([v.id,v.item,v.price,v.end,stars]);s.log.length=Math.min(8,s.log.length)
+ s.log.unshift([v.id,v.cart?.[0]?.i??v.item,v.price,v.end,stars,v.cart?.map(a=>a.i)]);s.log.length=Math.min(8,s.log.length)
 }
 function checkout(v){
  let rec=G.recipes[v.item],box=bins().find(b=>b.k==='g'+v.item&&b.qty>0)
@@ -344,7 +576,7 @@ function stores(i){
 }
 function launchAd(i,ch){
  const m=G.market,[name,fee,n,duration]=channels[ch],r=G.recipes[i]
- if(!r||r[5]||locked(i)||!offer(i).active||!G.shop.open||!G.shop.installed)return say('Откройте кассу и включите товар в ассортимент')
+ if(!r||r[5]||locked(i)||!offer(i).active||!G.shop.open||!counters().length)return say('Откройте кассу и включите товар в ассортимент')
  if(!r[6])return say('Сначала выпустите товар')
  if(m.campaigns.some(v=>v.end>G.time))return say('Уже идёт рекламная кампания')
  if(G.money<fee)return say('Недостаточно денег')
@@ -356,7 +588,7 @@ function launchAd(i,ch){
 function decision(i,ad=null){
  const s=G.shop,m=G.market,r=G.recipes[i],list=stores(i),us=list[0]
  const budget=Math.round(r[3]*(.72+Math.random()*.78)),weight=.6+Math.random()*.9
- let why=!s.installed||!s.open?'Закрыто':!offer(i).active?'Вне ассортимента':!stockFor(i)?'Нет товара':us[3]>=5?'Очередь':us[1]>budget?'Цена выше бюджета':''
+ let why=!counters().length||!s.open?'Закрыто':!offer(i).active?'Вне ассортимента':!stockFor(i)?'Нет товара':us[3]>=5?'Очередь':us[1]>budget?'Цена выше бюджета':''
  const candidates=list.map(([name,p,stars,n],k)=>{
   const price=-weight*p/r[3],rating=.15*stars,wait=-.075*n
   return {k,price,rating,wait,score:price+rating+wait+Math.random()*.38+(k===0&&ad?channels[ad.ch][4]:0)}
@@ -376,6 +608,7 @@ function decision(i,ad=null){
  if(ad)ad.visits++
  let display=bestRack(i),f=display?.sale
  s.line.push({...(f?{rid:display.rid,mode:f.mode,sample:f.sample}:{}),id:++s.seq,item:i,price:us[1],budget,time:0,limit:10+Math.random()*17,pos:0,left:3+Math.random()*2,ad:ad?.id})
+ enterHall(s.line.at(-1))
 }
 function marketTick(dt){
  const m=G.market
@@ -408,9 +641,11 @@ function marketHud(){
 
 function retailTick(dt){
  marketTick(dt)
- let s=G.shop;if(!s.installed)return
+ let s=G.shop;if(!s.line.length)return
  let front=Infinity
+ for(let v of s.line)if(v.phase)hallTick(v,dt)
  for(let v of s.line){
+ if(v.phase)continue
  if(!v.end){v.time+=dt;if(v.time>=v.limit)result(v,v.pos===desk&&requestHelp(v)?'Нет обслуживания':stage(v)==='Ждёт выпуск'?'Не дождался выпуска':'Очередь')}
  if(v.pos===desk&&!v.end){
  if(!requestHelp(v)&&!(v.mode?.[2]==='2'&&stage(v)==='Ждёт выпуск'))v.left-=dt
@@ -419,29 +654,39 @@ function retailTick(dt){
  else v.pos=Math.min(v.end?Infinity:desk,v.pos+dt*2.35,front-1.09)
  front=v.pos
  }
- s.line=s.line.filter(v=>v.pos<lane.length-1)
+ s.line=s.line.filter(v=>!v.gone&&v.pos<lane.length-1)
 }
 function shopPanel(){
  let s=G.shop
  if(rack(edit))return rackEditor(rack(edit))
- return floorPanel()+'<small>Касса самообслуживания у входа. Посетители придут, когда в продаже появится товар. Цена выкладки имеет приоритет. Если точек несколько, покупатель выбирает самую дешёвую доступную. До визита покупатель сравнивает цену, рейтинг и очередь трёх магазинов. Бюджет зависит от исходной цены рецепта.</small>'+sec(s.installed?btn(s.open?'Закрыть вход':'Открыть вход','G.shop.open=!G.shop.open;render()',s.open)+' '+btn('Убрать кассу','closeStore()'):btn('Установить у входа','installStore()'))+'<div id="report"></div><b>Ассортимент</b>'+G.recipes.map((r,i)=>r[5]||locked(i)?'':sec('<label><input id="active'+i+'" type="checkbox" '+(offer(i).active?'checked':'')+'> '+esc(r[0])+' · <span id="left'+i+'"></span></label>'+(locations(i).length?'<small>Цена задаётся на выкладке</small><input type=hidden id=value'+i+' value='+offer(i).price+'>':field('value'+i,'Розничная цена, ₽ · база '+fmt(r[3]),offer(i).price,'number'))+btn('Применить','changePrice('+i+')'))).join('')+'<small>Отключение товара и смена цены действуют на новых посетителей. Услуги и оптовые продажи учитываются отдельно.</small><div id="journal"></div>'
+ return hallPanel()+floorPanel()+'<small> Посетители придут, когда в продаже появится товар. Цена выкладки имеет приоритет. Если точек несколько, покупатель выбирает самую дешёвую доступную. До визита покупатель сравнивает цену, рейтинг и очередь трёх магазинов. Бюджет зависит от исходной цены рецепта.</small>'+sec((counters().length?btn(s.open?'Закрыть вход':'Открыть вход','G.shop.open=!G.shop.open;render()',s.open):'')+' '+(s.installed?btn('Убрать стартовую кассу','closeStore()'):btn('Установить у входа','installStore()')))+'<div id="report"></div><b>Ассортимент</b>'+G.recipes.map((r,i)=>r[5]||locked(i)?'':sec('<label><input id="active'+i+'" type="checkbox" '+(offer(i).active?'checked':'')+'> '+esc(r[0])+' · <span id="left'+i+'"></span></label>'+(locations(i).length?'<small>Цена задаётся на выкладке</small><input type=hidden id=value'+i+' value='+offer(i).price+'>':field('value'+i,'Розничная цена, ₽ · база '+fmt(r[3]),offer(i).price,'number'))+btn('Применить','changePrice('+i+')'))).join('')+'<small>Отключение товара и смена цены действуют на новых посетителей. Услуги и оптовые продажи учитываются отдельно.</small><div id="journal"></div>'
 }
 function shopHud(){
  let s=G.shop
  let o=rack(edit)
- if(o){$('rackCount').textContent='На выкладке · '+o.units+' шт. · На складе · '+G.recipes[num('goods')][6]+' шт.';return}
+ if(o){$('rackCount').textContent='На выкладке · '+o.units+' шт. · Резерв '+(o.held||0)+' · Продано '+(o.sold||0)+' · '+fmt(o.turnover||0)+' · Отказы '+(o.missed||0)+(walkFrom(entrance,o)?'':' · Нет прохода')+' · На складе · '+G.recipes[num('goods')][6]+' шт.';return}
  for(let a of displays())if(a.sale)$('units'+a.rid).textContent=a.units+'/'+a.sale.cap
- $('report').innerHTML=sec('<b>'+fmt(s.revenue)+'</b> · '+s.sales+' покупок<small>Завершено визитов · '+s.total+' · Конверсия '+(s.total?Math.round(s.sales*100/s.total)+'%':'—')+' · Средний чек '+(s.sales?fmt(s.revenue/s.sales):'—')+'</small>Оценка '+(s.total?(s.stars/s.total).toFixed(1)+' / 5':'—')+' · Ушли без покупки '+(s.total-s.sales)+'<small>'+Object.entries(s.lost).map(([k,v])=>esc(k)+' '+esc(v)).join(' · ')+'</small>')+sec('В очереди · '+s.line.filter(v=>!v.end).length+s.line.filter(v=>!v.end).map(v=>'<small>№'+v.id+' · '+esc(G.recipes[v.item][0])+ ' · '+stage(v)+' · бюджет '+fmt(v.budget)+' · '+Math.ceil(v.limit-v.time)+' с</small><progress max="'+v.limit+'" value="'+(v.limit-v.time)+'"></progress>').join(''))
+ $('registers').innerHTML=hallStats()
+ $('report').innerHTML=sec('<b>'+fmt(s.revenue)+'</b> · '+s.sales+' покупок<small>Завершено визитов · '+s.total+' · Конверсия '+(s.total?Math.round(s.sales*100/s.total)+'%':'—')+' · Средний чек '+(s.sales?fmt(s.revenue/s.sales):'—')+'</small>Оценка '+(s.total?(s.stars/s.total).toFixed(1)+' / 5':'—')+' · Ушли без покупки '+(s.total-s.sales)+'<small>'+Object.entries(s.lost).map(([k,v])=>esc(k)+' '+esc(v)).join(' · ')+'</small>')+sec('В очереди · '+s.line.filter(v=>!v.end).length+s.line.filter(v=>!v.end).map(v=>'<small>№'+v.id+' · '+(v.cart?.length?v.cart.map(a=>esc(G.recipes[a.i][0])).join(' + '):esc(G.recipes[v.item][0]))+' · '+stage(v)+' · бюджет '+fmt(v.budget)+' · '+Math.ceil(v.limit-v.time)+' с</small><progress max="'+v.limit+'" value="'+(v.limit-v.time)+'"></progress>').join(''))
  G.recipes.forEach((r,i)=>{if(!r[5]&&!locked(i))$('left'+i).textContent=r[6]+' склад · '+locations(i).reduce((n,a)=>n+a.units,0)+' выкладка'})
- $('journal').innerHTML=sec('Последние визиты'+s.log.map(([id,i,p,msg,stars])=>'<small>№'+id+' · '+esc(G.recipes[i][0])+' · '+(msg==='Куплено'?fmt(p):esc(msg))+' · '+esc(stars)+'/5</small>').join(''))
+ $('journal').innerHTML=sec('Последние визиты'+s.log.map(([id,i,p,msg,stars,items])=>'<small>№'+id+' · '+(items?.length?items:[i]).map(k=>esc(G.recipes[k][0])).join(' + ')+' · '+(msg==='Куплено'?fmt(p):esc(msg))+' · '+esc(stars)+'/5</small>').join(''))
 }
 function shopDraw(){
  let s=G.shop
- if(!s.installed){if(tab===7)for(let y=12;y<16;y++)for(let x=14;x<19;x++)if(zone(x,y))r(x*16,y*16,16,16,'#e5bd6b88');return}
+ if(!s.installed){if(tab===7&&!tills().length)for(let y=12;y<16;y++)for(let x=14;x<19;x++)if(zone(x,y))r(x*16,y*16,16,16,'#e5bd6b88')}else{
  for(let i=6;i<=15;i++){let [x,y]=lane[i];r(x*16,y*16,16,16,i<=desk?'#356567':'#335258');r(x*16+6,y*16+6,3,3,'#77aea1')}
  box(272,192,32,16,'#d99549','#ffcf80');box(275,194,16,11,'#233c46','#47626a');r(278,198,10,4,s.open?'#8be2ac':'#f08a62');r(294,195,6,9,ink);r(295,197,4,2,'#83bbc0')
  r(224,256,16,4,'#82cda3');r(240,256,16,4,'#eab670')
+ }
  for(let v of s.line){
+ if(v.phase){
+  let a=v.path[0]||v,x=Math.round(16*(v.x+(a.x-v.x)*v.f)),y=Math.round(16*(v.y+(a.y-v.y)*v.f))
+  if(routes)for(let p of v.path)r(p.x*16+6,p.y*16+6,3,3,'#f8cb70')
+  person({...v},v.id,x,y,'#ecc25e')
+  if(v.cart.length||v.ok)box(x+10,y+8,7,7,'#af7644','#ffcb86')
+  if(!v.end){r(x+1,y-3,14,2,ink);r(x+1,y-3,Math.ceil(14*(1-v.time/v.limit)),1,v.time/v.limit>.7?'#fa856b':'#f4cb69')}
+  continue
+ }
  let i=Math.floor(v.pos),[x,y]=lane[i],next=lane[i+1],f=v.pos-i,px=Math.round((x+(next[0]-x)*f)*16),py=Math.round((y+(next[1]-y)*f)*16)
  person({x,y,path:[v.pos===desk&&!v.end?{x,y:y-1}:{x:next[0],y:next[1]}],stride:i,f},v.id,px,py,['#f5cb59','#e87379','#d5d9bb'][v.id%3])
  if(v.ok)box(px+10,py+8,7,7,'#af7644','#ffcb86')
@@ -459,6 +704,7 @@ G.site={id:0,owned:false}
 const district=()=>districts[G.site.id],rentMonth=()=>G.site.owned?0:district().rent
 function moveIssue(w){
  if(w>=W())return ''
+ if(G.shop.line.some(v=>v.phase&&(v.x>=w||v.path.some(a=>a.x>=w))))return 'Дождитесь выхода покупателей'
  const o=G.objs.find(o=>o.x+o.w>w)
  if(o)return 'За границей помещения · '+T[o.t]+' ('+(o.x+1)+', '+(o.y+1)+'). Переместите объект.'
  for(let key in G.edges){
@@ -821,7 +1067,35 @@ function verifyGame(g){
   const stock=new Map(),positions=new Set(),ids=new Set()
   checkSave(arr(b.shop.plans??[])&&(b.shop.plans??[]).every(a=>typeof a.name==='string'&&compatible(10,a.mode)))
   if(b.shop.standard!=null)checkSave(compatible(10,b.shop.standard))
+  for(let p of b.people)checkSave([0,1,2].includes(p.priority??0))
+  for(let row of b.shop.log)if(row[5]!=null)checkSave(arr(row[5])&&row[5].every(i=>ref(b.recipes,i)))
+  for(let o of [b.shop,...b.objs])for(let k of ['receipts','sold','turnover','missed','lastObject','ticket','uid'])checkSave(qty(o[k]??0))
+  let held=new Map(),carried=new Map(),visitors=new Set()
+  for(let v of b.shop.line)if(v.phase){
+   checkSave(point(v)&&arr(v.path)&&v.path.every(point)&&arr(v.cart)&&v.cart.length<=2&&!visitors.has(v.id)&&['take','out','shelf','queue'].includes(v.phase)&&qty(v.price)&&Number.isFinite(v.waiting))
+   visitors.add(v.id)
+   if(v.phase==='queue')checkSave(v.cart.length>0&&qty(v.rank)&&qty(v.counter)&&qty(v.ticket))
+   if(v.phase==='out')checkSave(v.end&&v.cart.length===0)
+   if(v.phase==='shelf'||v.phase==='take'&&v.rid)checkSave(b.objs.some(t=>t.rid===v.rid&&t.sale?.i===v.item&&t.sale.mode===v.mode))
+   if(v.counter!=null&&!v.end)checkSave(v.counter===0?b.shop.installed:b.objs.some(t=>t.t===15&&t.rid===v.counter))
+   for(let a of v.cart){
+    checkSave(!v.end&&ref(b.recipes,a.i)&&qty(a.price)&&a.price>0)
+    if(a.bin){
+     checkSave(arr(a.bin)&&a.bin.length===2)
+     let t=b.objs.find(t=>t.x===a.bin[0]&&t.y===a.bin[1])
+     checkSave(t&&t.k==='g'+a.i);carried.set(t,(carried.get(t)||0)+1)
+    }else{
+     checkSave(b.objs.some(o=>o.rid===a.rid&&o.sale?.i===a.i));held.set(a.rid,(held.get(a.rid)||0)+1)
+    }
+   }
+  }
+  for(let p of b.people)if(p.retailTask?.arrived){
+   let t=b.objs.find(t=>t.x+w*t.y===p.retailTask.bin);carried.set(t,(carried.get(t)||0)+1)
+  }
+  for(let t of b.objs)if(t.k?.startsWith('g'))checkSave((t.picked||0)===(carried.get(t)||0))
   for(let o of b.objs.filter(a=>a.t>=10)){
+   checkSave((o.held||0)===(held.get(o.rid)||0)&&(o.held||0)<=o.units)
+   if(o.t===15)checkSave(!o.sale&&!o.units)
    checkSave(qty(o.rid)&&o.rid>0&&!ids.has(o.rid)&&qty(o.units));ids.add(o.rid)
    let f=o.sale
    if(f)checkSave(ref(b.recipes,f.i)&&!b.recipes[f.i][5]&&compatible(o.t,f.mode)&&qty(f.price)&&f.price>0&&qty(f.cap)&&f.cap>0&&f.cap<=(f.mode[1]==='0'?20:1)&&o.units<=f.cap)
@@ -830,7 +1104,7 @@ function verifyGame(g){
   for(let v of b.shop.line)if(v.mode&&!v.end)checkSave(b.objs.some(o=>o.rid===v.rid&&o.sale?.i===v.item&&o.sale.mode===v.mode))
   for(let p of b.people)if(p.retailTask){
    let a=p.retailTask,o=b.objs.find(o=>o.rid===a.id)
-   checkSave(ids.has(a.id)&&o.sale&&p.job===-1)
+   checkSave(ids.has(a.id)&&(a.cash?o.t===15:o.sale)&&p.job===-1)
    if(a.arrived)checkSave(a.item===o.sale.i&&o.units<o.sale.cap&&b.objs.some(t=>t.x+w*t.y===a.bin&&t.k==='g'+a.item&&t.picked>0))
   }
   for(let o of b.objs){
@@ -982,7 +1256,7 @@ async function importGame(file){
 }
 function hit(x,y,ignore){return G.objs.find(o=>o!==ignore&&x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h)}
 function inside(x,y){return x>=0&&x<W()&&y>=0&&y<H}
-function occupied(x,y,p){return G.shop?.installed&&zone(x,y)||G.people.some(q=>q!==p&&(q.x===x&&q.y===y||q.path.some(a=>a.x===x&&a.y===y)))}
+function occupied(x,y,p){return !p&&G.shop?.line.some(v=>v.phase&&v.x===x&&v.y===y)|| G.shop?.installed&&zone(x,y)||G.people.some(q=>q!==p&&(q.x===x&&q.y===y||q.path.some(a=>a.x===x&&a.y===y)))}
 const dirs=[[1,0],[0,1],[-1,0],[0,-1]];
 function route(p,t,id){
 let targets=G.objs.filter(o=>o.t===t&&(id==null||o.x+W()*o.y===id)&&!G.people.some(q=>q!==p&&q.target===o.x+W()*o.y)),q=[{x:p.x,y:p.y}],seen=new Set([p.x+p.y*W()]);
@@ -1078,10 +1352,11 @@ if(tab===4)s+=recipes.map((r,i)=>sec('<b>'+esc(r[0])+'</b> · '+(r[5]?'Услу�
 if(tab===5)s+='<b id="capacity"></b><small>Занято / всего. Нажмите на тару на карте, чтобы увидеть содержимое. Новую тару можно установить в строительстве.</small><section>Материалы</section>'+items.map((a,i)=>sec(esc(a[0])+' · <span id="i'+i+'"></span><br>'+btn('Купить 10 за '+fmt(a[1]*10),'buy('+i+')')+supplyForm(a,i))).join('')+sec(field('name','Новый материал','')+field('unit','Цена единицы',100,'number')+packFields(5,20)+btn('Добавить','material()'))+'<b>Продукция и услуги</b>'+recipes.map((r,i)=>sec(esc(r[0])+' · <span id="r'+i+'"></span><br>'+(r[5]?'Выполнено по заказам':btn('Продать оптом','sell('+i+')')))).join('')
 if(tab===9)s+=marketPanel()
 if(tab===8)s+=financePanel()
+if(tab===14)s+=inspectObject(edit)
 if(tab===7)s+=shopPanel()
 if(tab===13)s+=savesPanel()
-if(tab===6)s+=btn('Сохранения','openTab(13)')+sec('Форма · 0.15.0<br>Производственная песочница<small>Во вкладке «Филиалы» можно открыть ещё два предприятия, назначить управляющего и настроить поставки. Финансы общие. Закрытие филиалов пока недоступно. В «Городе» выберите район и помещение. Выкуп отменяет будущую аренду. При переезде собственное здание продаётся за 85%. На складе для каждого материала можно включить автозакупку и задать порог и целевой запас. Заказы клиентов принимайте в «Заказах». Чертёж собственной мебели открывает выпуск модели без оплаты. Цель первой смены — выполнить 20 процессов. В «Строить» установите стеллаж или витрину. В «Покупателях» назначьте обязанности, откройте объект, выберите товар, цену и способ продажи. Для обслуживания нужен продавец, для выкладки — сотрудник с пополнением. Касса у входа, оптовые продажи на складе. В «Рынке» сравните цены с конкурентами и запустите рекламу. Финансы открываются по балансу. Зарплаты и аренда начисляются непрерывно и списываются в полночь. Закупки и строительство видны во вкладке «Деньги».</small>')+sec(btn('Полный экран','full()')+' '+btn('Сохранить','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes))+'<small>Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд. В «Сохранениях» доступны три слота и перенос через JSON.</small>'+sec(btn('Новая игра','restart()'))
-if(tab===12)s+=networkView();if(tab===11)s+=cityView();if(tab===10)s+='<div id="contracts"></div>';panel.innerHTML=s;if(tab===7){if(rack(edit))customMode();panel.scrollTop=0}if(tab===3){if(edit<0)templateSteps();else jobs[edit][2].forEach(a=>stepRow(...a))}hud()
+if(tab===6)s+=btn('Сохранения','openTab(13)')+sec('Форма · 0.15.1<br>Производственная песочница<small>Во вкладке «Филиалы» можно открыть ещё два предприятия, назначить управляющего и настроить поставки. Финансы общие. Закрытие филиалов пока недоступно. В «Городе» выберите район и помещение. Выкуп отменяет будущую аренду. При переезде собственное здание продаётся за 85%. На складе для каждого материала можно включить автозакупку и задать порог и целевой запас. Заказы клиентов принимайте в «Заказах». Чертёж собственной мебели открывает выпуск модели без оплаты. Цель первой смены — выполнить 20 процессов. В «Строить» установите стеллаж или витрину. В «Покупателях» назначьте обязанности, откройте объект, выберите товар, цену и способ продажи. Для обслуживания нужен продавец, для выкладки — сотрудник с пополнением. В зале можно поставить несколько касс. В «Покупателях» задайте приоритеты. При выборе кассы на карте включается режим с кассиром. Покупатель резервирует товар, при отказе он возвращается. Стартовая касса у входа, оптовые продажи на складе. В «Рынке» сравните цены с конкурентами и запустите рекламу. Финансы открываются по балансу. Зарплаты и аренда начисляются непрерывно и списываются в полночь. Закупки и строительство видны во вкладке «Деньги».</small>')+sec(btn('Полный экран','full()')+' '+btn('Сохранить','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes))+'<small>Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд. В «Сохранениях» доступны три слота и перенос через JSON.</small>'+sec(btn('Новая игра','restart()'))
+if(tab===12)s+=networkView();if(tab===11)s+=cityView();if(tab===10)s+='<div id="contracts"></div>';panel.innerHTML=s;if(tab===7||tab===14){if(tab===7&&rack(edit))customMode();panel.scrollTop=0}if(tab===3){if(edit<0)templateSteps();else jobs[edit][2].forEach(a=>stepRow(...a))}hud()
 }
 function restart(){openTab(13);promptSave('Начать заново? Текущая игра останется в резервной копии.',()=>replaceGame(JSON.parse(initial)))}
 function pick(i){tool=i;moving=null;rot=0;render()}
@@ -1148,10 +1423,10 @@ function stockAlert(){
 function sell(i){let r=G.recipes[i];say('Продано на '+fmt(r[6]*r[3]));account('bulk',r[6]*r[3],'Опт · '+r[0]+' × '+r[6],r,r[6]);r[6]=0;for(let b of bins())if(b.k==='g'+i){b.qty=0;tidy(b)}hud()}
 function hud(){
  if(tab===13)$('saveStatus').textContent=saveError||(lastSaved?'Автосохранение · '+new Date(lastSaved).toLocaleTimeString('ru-RU'):'Первое автосохранение через 10 секунд')
- if(tab===12)networkHud();if(tab===11)cityHud();stockAlert();if(tab===10)ordersHud();if(tab===9)marketHud();if(tab===8)financeHud();$('cash').style.color=G.money<0?'#ff9b88':'#97e3bd';if(tab===7)shopHud()
+ if(tab===12)networkHud();if(tab===11)cityHud();stockAlert();if(tab===10)ordersHud();if(tab===9)marketHud();if(tab===8)financeHud();$('cash').style.color=G.money<0?'#ff9b88':'#97e3bd';if(tab===7)shopHud();if(tab===14&&G.objs[edit]?.t===15)$('tillInfo').innerHTML=registerView(G.objs[edit])
 $('cash').textContent=fmt(G.money);let t=Math.floor(G.time*2)+480;$('clock').textContent='День '+(1+Math.floor(t/1440))+' · '+[Math.floor(t/60)%24,t%60].map(n=>String(n).padStart(2,'0')).join(':')
 $('tip').innerHTML=(G.branches.length?district().name+' · ':'')+(G.done<20?'Первая смена　'+G.done+' / 20':'Цель выполнена　'+G.done)+'<small>'+(speed?'Готово к продаже · '+fmt(G.recipes.reduce((s,r)=>s+(r[5]?0:r[6]*r[3]),0)):'Пауза')+'</small>'
-$('tip').innerHTML+='<small>Розница · '+fmt(G.shop.revenue)+' · '+(G.shop.installed?(G.shop.open?'Очередь '+G.shop.line.filter(v=>!v.end).length:'Вход закрыт'):'Нет кассы')+'</small>'
+$('tip').innerHTML+='<small>Розница · '+fmt(G.shop.revenue)+' · '+(counters().length?(G.shop.open?'Очередь '+G.shop.line.filter(v=>!v.end).length:'Вход закрыт'):'Нет кассы')+'</small>'
 $('tip').innerHTML+='<small>Прибыль сегодня · '+fmt(summaryOf(G.books.days[0]).profit)+'</small>'
 if(saveError)$('tip').innerHTML+='<small style="color:#ffc585">'+esc(saveError)+'</small>'
 if(tab===1)G.people.forEach((p,i)=>{$('p'+i).textContent=p.state+' · '+p.count+' шт. · энергия '+Math.round(p.e)+'% · настроение '+p.m+'%';$('e'+i).value=p.e})
@@ -1164,8 +1439,10 @@ cv.onpointermove=e=>{hover=point(e);if(drag){ox=drag[2]+e.clientX-drag[0];oy=dra
 cv.onpointerup=e=>{
 if(!drag)return;let far=Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>5;drag=null;if(far)return;
 hover=point(e);let [x,y]=hover,o=hit(x,y);
-if(tab===0&&tool>=10&&o?.t>=10)return openTab(7,o.rid)
-if(tab!==0){if(o?.t>=10)return openTab(7,o.rid);if(G.shop.installed&&zone(x,y))return openTab(7);let i=G.people.findIndex(p=>p.x===x&&p.y===y);if(i>=0){openTab(1);$('p'+i).scrollIntoView({block:'center'})}else if(o&&[0,5].includes(o.t))say(detail(o));else if(o)say(T[o.t]+' · '+o.w+' × '+o.h);return}
+if(o?.t===15&&(tab!==0||tool>=0))return openTab(14,G.objs.indexOf(o))
+if(tab===0&&tool>=0&&o?.t>=10)return openTab(7,o.rid)
+if(tab===0&&tool>=0&&tool<7&&o)return openTab(14,G.objs.indexOf(o))
+if(tab!==0){if(o?.t>=10)return openTab(7,o.rid);if(G.shop.installed&&zone(x,y))return openTab(7);let i=G.people.findIndex(p=>p.x===x&&p.y===y);if(i>=0){openTab(1);$('p'+i).scrollIntoView({block:'center'})}else if(o)openTab(14,G.objs.indexOf(o));return}
 if(tool>=7&&tool<=9||tool===-2&&!o)return buildEdge();if(tool<0&&!moving){if(!o)return;if(G.people.some(p=>p.target===o.x+o.y*W())||o.t===8&&occupied(x,y))return say('Объект занят');if(o.k&&(tool===-2||o.res||o.picked||o.incoming))return say('Тара занята');if(o.t>=10&&(rackBusy(o)||tool===-2&&o.units))return say("Завершите обслуживание и освободите выкладку");if(tool===-2)G.objs.splice(G.objs.indexOf(o),1);else{moving=o;rot=o.r}return}
 let a=ghost();if(!valid(a))return say('Место занято или не хватает денег')
 if(moving){if(moving.t>=10&&rackBusy(moving))return say("Объект занят");if(moving.res||moving.picked||moving.incoming)return say("Тара зарезервирована");if(G.people.some(p=>p.target===moving.x+W()*moving.y||moving.t===8&&occupied(moving.x,moving.y)))return say('Объект занят');Object.assign(moving,a);moving=null}else{if(a.t>=10)prepareRack(a);G.objs.push(a);account('build',D[a.t][2],T[a.t])}}
@@ -1179,7 +1456,10 @@ function crate(x,y){box(x,y,16,16,'#b97643','#edb670');r(x+7,y+1,3,14,'#e7b877')
 function sprite(o){
 let {x,y,t,r:a}=o,w=D[t][0]*16,h=D[t][1]*16;c.save();c.translate(x*16,y*16);c.translate([0,h,w,0][a],[0,0,h,w][a]);c.rotate(a*Math.PI/2)
 let [sw,sh]=sizes[t];c.translate((w-sw)/2,(h-sh)/2)
-if(t>=10){
+if(t===15){
+ box(0,0,32,16,'#a46239','#e7b369');box(3,2,15,11,ink,'#42636a')
+ r(5,4,11,5,o.staff?'#f59782':'#89deba');r(22,4,6,8,ink);r(23,5,4,3,'#e1e9df')
+}else if(t>=10){
  r(0,0,w,h,ink);r(2,2,w-4,h-4,['#a57b55','#67acbb','#ca9466','#899da4','#596a70'][t-10])
  if(t===14)r(3,3,w-6,h-6,'#46595f')
  if(t===13)r(5,5,22,22,'#acbbc1')
