@@ -60,7 +60,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.12.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.13.0',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -210,6 +210,40 @@ for(let id of [0,1,2]){
  seed=90;G.site.id=id;G.market.cd=0;marketTick(.01);intervals.push(G.market.cd)
 }
 assert(intervals[1]>intervals[0]&&intervals[0]>intervals[2])
+G=JSON.parse(initial);G.shop.open=false
+startBranch(1);assert.equal(G.money,220800);assert.equal(G.people.length,0)
+assert.equal(G.items[0][2],0);assert.equal(totalRent(),204000)
+assert.equal(payroll(),284000);assert.equal(G.site.id,1)
+startBranch(0);assert.equal(G.branches.length,1);assert(quoteSite(0,false).error)
+for(let z=0;z<1400;z++)simulate(.05)
+assert(G.done>0);assert.equal(G.people.length,0)
+assert(Math.abs(G.books.days[0].rent-204000*70/21600)<.001)
+switchBranch(0);audit();assert(G.recipes[1][6]>0)
+let before=G.money
+assert(deliver(1,'m1',G.items[1][2]+1));assert.equal(before,G.money)
+assert.equal(deliver(1,'g1',1),'');assert.equal(branch(1).recipes[1][6],1)
+assert.equal(deliver(1,'m1',8),'');assert.equal(branch(1).items[1][2],8)
+assert.equal(G.money,before-400);audit()
+G.people[0].manager=true;G.dispatch={id:1,k:'m1',n:16};G.autoOrders=true
+switchBranch(1);G=JSON.parse(JSON.stringify(G));simulate(.05)
+assert.equal(G.items[1][2],16);assert.equal(G.money,before-600);audit()
+assert(branch(0).orders.list.some(o=>o.accepted))
+assert.equal(deliver(0,'m1',4),'');assert.equal(G.items[1][2],12);audit()
+startBranch(2);assert.equal(G.branches.length,2);assert.equal(totalRent(),408000)
+assert.equal(G.money,before-30000)
+for(let z=0;z<201;z++)simulate(.05)
+assert.equal(branch(1).items[1][2],16)
+switchBranch(0);audit()
+assert.equal(summaryOf(G.books.days[0]).closing,G.money)
+snapshot.network={sites:G.branches.length+1,done:G.done,money:G.money,rent:totalRent()}
+G=JSON.parse(initial);startBranch(1);switchBranch(0)
+assert(reserve(G.people[0],0));let free=G.items[1][2]
+assert(deliver(1,'m1',free+1));assert.equal(G.money,220800)
+assert(deliver(1,'m0',130));assert.equal(G.items[0][2],146);audit()
+assert.equal(deliver(1,'m0',20),'');cancel(G.people[0]);audit()
+assert.equal(G.items[0][2],130);switchBranch(1);audit()
+assert.equal(G.items[0][2],20)
+G.money=0;assert(deliver(0,'m0',10));startBranch(2);assert.equal(G.branches.length,1)
 snapshot
 ` ,ctx,{timeout:30000})
 console.log(JSON.stringify(report,null,2))
@@ -233,3 +267,5 @@ const oldJob=vm.runInNewContext(source+`;acceptOrder(1);reserve(G.people[3],2);d
 vm.runInNewContext(source+`;assert.equal(G.people[3].job,-1);assert.equal(G.money,250000);assert(!availableOrder(2))`,{...ctx,localStorage:{getItem:k=>k==='forma0110'?oldJob:null}})
 const oldShop=vm.runInNewContext(source+`;delete G.site;delete G.books.days[0].property;delete G.books.days[0].relocation;G.money=521123;JSON.stringify(G)`,{...ctx})
 vm.runInNewContext(source+`;assert.equal(G.money,521123);assert.equal(W(),30);assert.equal(rentMonth(),120000);assert.equal(G.books.days[0].property,0)`,{...ctx,localStorage:{getItem:k=>k==='forma0112'?oldShop:null}})
+const single=vm.runInNewContext(source+`;delete G.branches;delete G.books.days[0].logistics;G.money=301234;JSON.stringify(G)`,{...ctx})
+vm.runInNewContext(source+`;assert.equal(G.money,301234);assert.equal(G.branches.length,0);assert.equal(G.books.days[0].logistics,0);simulate(.05)`,{...ctx,localStorage:{getItem:k=>k==='forma0120'?single:null}})
