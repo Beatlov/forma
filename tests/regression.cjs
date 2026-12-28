@@ -61,7 +61,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.15.6',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.15.7',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -613,4 +613,49 @@ assert.equal(G.money,32000)
 hover=[6,6];buildClick()
 assert.equal(G.money,0)
 assert.equal(hit(6,6).t,2)
+`,{...ctx})
+
+// UX-4.3: preview is read-only, commit rechecks the world, copying only preserves shape.
+vm.runInNewContext(source+`
+velocity(5);openTab(0);assert.equal(speed,0)
+foldPanel(true);foldPanel(false);assert.equal(speed,0)
+openTab(1);assert.equal(speed,5)
+openTab(0);velocity(2);openTab(-1);assert.equal(speed,2)
+buildMode.autoPause=false;openTab(0);assert.equal(speed,2);openTab(-1)
+buildMode.autoPause=true
+let bin=G.objs.find(a=>a.k&&a.qty)
+let initialMoney=G.money,initialCount=G.objs.length
+pointer=[bin.x+.25,bin.y+.25];hover=[bin.x,bin.y]
+onkeydown({target:{tagName:'BODY'},code:'KeyC'})
+assert.equal(tool,bin.t);assert.equal(speed,0)
+assert.match(placement(ghost()).reason,/занято/)
+buildClick();assert.equal(G.money,initialMoney);assert.equal(tab,0)
+hover=[6,6];pointer=[6.1,6.1]
+let snapshot43=JSON.stringify(G)
+assert(placement(ghost(),null,true).ok);assert.equal(JSON.stringify(G),snapshot43)
+buildClick();assert.equal(G.objs.length,initialCount+1)
+let clone=hit(6,6)
+assert.equal(clone.k,undefined);assert.equal(clone.qty,undefined)
+assert.equal(G.money,initialMoney-D[bin.t][2]);assert.equal(tool,bin.t)
+buildClick();assert.equal(G.objs.length,initialCount+1)
+cancelMap();assert.equal(tool,noTool)
+pick(-1);hover=[6,6];buildClick();assert.equal(moving,clone)
+hover=[7,6];rot=1
+let balance=G.money
+clone.incoming=1;buildClick();assert.equal(clone.x,6)
+delete clone.incoming;cancelMap();assert.equal(hit(6,6),clone)
+pick(-1);hover=[6,6];buildClick();hover=[7,6];rot=1;buildClick()
+assert.equal(clone.x,7);assert.equal(clone.r,1);assert.equal(G.money,balance)
+hover=[7,6];pointer=[7.2,6.2];copyAtCursor();assert.equal(rot,1)
+assert.match(placement(obj(1,-1,1)).reason,/пределами/)
+assert.match(placement(obj(6,14,15)).reason,/проход/)
+assert.match(placement(obj(6,G.people[0].x,G.people[0].y)).reason,/сотрудник/)
+assert.match(placement(obj(1,20,2)).reason,/стены/)
+let o=obj(3,6,10)
+assert(placement(o).access.length)
+for(let x=6;x<8;x++)for(let y of [10,12])G.edges[edge(x,y,0)]=7
+for(let y=10;y<12;y++)for(let x of [6,8])G.edges[edge(x,y,1)]=7
+assert(placement(o).ok);assert(placement(o).warning)
+pick(3);hover=[6,10];buildClick();assert.equal(hit(6,10).t,3)
+cancelMap();cancelMap();assert.equal(speed,2)
 `,{...ctx})
