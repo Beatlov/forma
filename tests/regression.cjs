@@ -61,7 +61,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.15.7',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.15.8',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -658,4 +658,77 @@ for(let y=10;y<12;y++)for(let x of [6,8])G.edges[edge(x,y,1)]=7
 assert(placement(o).ok);assert(placement(o).warning)
 pick(3);hover=[6,10];buildClick();assert.equal(hit(6,10).t,3)
 cancelMap();cancelMap();assert.equal(speed,2)
+`,{...ctx})
+
+// UX-4.4: pointer gestures, atomic quotes, paired openings, history and safe removal.
+vm.runInNewContext(source+`
+cv.setPointerCapture=()=>{}
+const ev=(x,y,button=0)=>({clientX:ox+z*x,clientY:oy+z*y,pointerId:1,button,pointerType:'mouse'})
+function stroke(x,y,u=x,v=y,button=0){
+ cv.onpointerdown(ev(x,y,button));cv.onpointermove(ev(u,v,button));cv.onpointerup(ev(u,v,button))
+}
+let approved=false,asks=0
+function confirm(text){assert(text.includes('×'));asks++;return approved}
+openTab(0);pick(7)
+const balance=G.money,original=JSON.stringify(G)
+stroke(6.5,6.02,9.5,6.02)
+assert.equal(G.money,balance-2000)
+for(let i=6;i<=9;i++)assert.equal(G.edges[edge(i,6,0)],7)
+const built=JSON.stringify(G)
+rewind();assert.equal(JSON.stringify(G),original)
+rewind(true);assert.equal(JSON.stringify(G),built)
+stroke(9.5,6.01,6.5,6.01);assert.equal(JSON.stringify(G),built)
+stroke(9.5,6.01,10.5,6.01);assert.equal(G.money,balance-2500)
+let amount=G.money;G.money=499;stroke(11.5,6,12.5,6);assert(!G.edges[edge(11,6,0)])
+G.money=amount
+stroke(6.1,0,9.5,0);assert.equal(G.money,amount)
+stroke(8,5.5,8,2.5);assert.equal(G.money,amount-2000)
+cv.onpointerdown(ev(7,6.5));cv.onpointermove(ev(7,9.5));cancelMap();cv.onpointerup(ev(7,9.5))
+assert(!G.edges[edge(7,8,1)])
+pick(8);stroke(7.5,6.02);assert.equal(G.edges[edge(7,6,0)],8);assert.equal(G.edges[edge(8,6,0)],8)
+amount=G.money
+stroke(7.5,8.02);assert.equal(G.money,amount)
+pick(9);stroke(8.01,3.5);assert.equal(G.edges[edge(8,4,1)],9)
+pick(-2);stroke(8.5,6.01);assert.equal(G.edges[edge(7,6,0)],7);assert.equal(G.edges[edge(8,6,0)],7)
+rewind();assert.equal(G.edges[edge(7,6,0)],8)
+rewind(true);stroke(6.5,6,9.5,6)
+assert.equal(asks,1);assert(G.edges[edge(6,6,0)])
+approved=true;stroke(6.5,6,9.5,6);assert(!G.edges[edge(6,6,0)])
+stroke(6.5,0);assert(G.edges[edge(6,0,0)])
+pick(6);stroke(7.5,10.5);stroke(9.5,10.5)
+pick(-2)
+let first=hit(7,10);first.incoming=1
+stroke(6.5,9.5,10.5,11.5);assert(hit(9,10));assert.equal(asks,2)
+delete first.incoming;stroke(6.5,9.5,10.5,11.5)
+assert(!hit(7,10)&&!hit(9,10));assert.equal(asks,3)
+rewind();assert(hit(7,10)&&hit(9,10))
+assert(decodeGame(packGame('Стройка')))
+velocity(1);velocity(0);assert.equal(edits.past.length+edits.future.length,0)
+pick(7);stroke(7.5,7.01);assert(edits.past.length);openTab(-1);assert(!edits.past.length)
+`,{...ctx})
+
+vm.runInNewContext(source+`
+openTab(0);pick(7)
+const price=G.money
+assert.equal(edgePlan([6,6],[10,6]).cost,2000)
+assert.equal(edgePlan([10,6],[6,6]).cost,2000)
+executeEdges([6,6],[10,6])
+assert.equal(edgePlan([8.5,6],[11.5,6]).cost,1000)
+const prev=JSON.stringify(G)
+executeEdges([9.5,6],[31.5,6])
+assert.equal(JSON.stringify(G),prev)
+const key=code=>onkeydown({code,ctrlKey:true,target:{tagName:'BODY'},preventDefault(){}})
+key('KeyZ');assert.equal(G.money,price)
+key('KeyY');assert.equal(JSON.stringify(G),prev)
+key('KeyZ');pick(10);hover=[7,6];buildClick()
+assert.equal(edits.future.length,0)
+const next=JSON.stringify(G);key('KeyZ');key('KeyY');assert.equal(JSON.stringify(G),next)
+pick(7)
+executeEdges([7,9],[9,9]);executeEdges([7,9],[7,11]);executeEdges([9,9],[9,11])
+assert(edgePlan([7,11],[9,11]).warning)
+executeEdges([7,11],[9,11])
+pick(8);executeEdges([7.5,11],[7.5,11])
+pick(-2);assert(edgePlan([7.5,11]).warning)
+assert.equal(edgePlan([14.5,16]).ok,false)
+assert.equal(edgePlan([21.5,0.5],[25.5,3.5]).ok,false)
 `,{...ctx})
