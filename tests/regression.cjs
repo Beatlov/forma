@@ -6,11 +6,12 @@ const html = fs.readFileSync(__dirname + '/../index.html','utf8')
 const source = html.split('<script>')[1].split('</script>')[0]
 const elements = {}
 const noop = () => {}
+const canvasContext = () => new Proxy({getTransform:()=>({a:1,b:0,c:0,d:1,e:0,f:0})},{get:(t,k)=>t[k]||noop})
 const ctx = {
   performance, innerWidth: 1300, innerHeight: 800, location: {pathname:'/forma/'},
   requestAnimationFrame: noop, setInterval: noop, clearTimeout: noop, setTimeout: noop,
   localStorage: {getItem: noop, setItem: noop},
-  document: {getElementById: id => elements[id] ||= {getContext:noop,style:{}}},
+  document: {createElement:()=>({getContext:canvasContext}),getElementById: id => elements[id] ||= {getContext:noop,style:{}}},
   assert
 }
 const report = vm.runInNewContext(`
@@ -60,7 +61,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.15.4',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.15.5',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -431,7 +432,7 @@ applyRack();assert.equal(rack(2).sale.mode,'012');assert.equal(defaultMode(13),'
 assert.equal(rack(1).sale.price,1700)
 G=decodeGame(packGame('Настройки'));assert.equal(rack(2).sale.price,1700)
 openTab(7);draw()
-`,{...ctx,document:{...ctx.document,getElementById:id=>elements[id]={...elements[id],insertAdjacentHTML:noop,getContext:()=>new Proxy({},{get:(t,k)=>noop})}}})
+`,{...ctx,document:{...ctx.document,getElementById:id=>elements[id]={...elements[id],insertAdjacentHTML:noop,getContext:canvasContext}}})
 
 // Mixed production and retail over ten minutes, with a mid-shift reload.
 vm.runInNewContext(source+`
@@ -561,4 +562,17 @@ selectMap(worker,false,true);focusMap()
 assert($('commands').innerHTML.includes('Группа'))
 assert(oy+z*bounds(worker).y<380)
 cancelMap();assert.equal(card.subject,null)
+`,{...ctx})
+
+// VS1P: 0.15.4 sofa bounds shrink around the same anchor, including rotated saves.
+vm.runInNewContext(source+`
+for(let rotation=0;rotation<4;rotation++){
+ let seat=G.objs.find(o=>o.t===4)
+ Object.assign(seat,{r:rotation,w:rotation%2?2:3,h:rotation%2?3:2})
+ const {x,y}=seat
+ G=decodeGame(packGame('0.15.4'))
+ const current=G.objs.find(o=>o.t===4)
+ assert.deepEqual([current.x,current.y,current.w,current.h],[x,y,rotation%2?1:3,rotation%2?3:1])
+ assert.equal(sizeText(4,rotation),rotation%2?'50 × 150 см':'150 × 50 см')
+}
 `,{...ctx})
