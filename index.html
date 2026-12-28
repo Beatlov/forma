@@ -108,6 +108,40 @@ details{margin:10px 0}summary{color:#a6e4cc;padding:5px 0}
  #inspector .panelHead{padding:6px 12px;margin-bottom:8px}
  #portrait{width:42px;height:42px}
 }
+#panel.catalog{top:auto;left:50%;transform:translateX(-50%);width:min(1110px,calc(100% - 16px));height:min(272px,49dvh);padding:10px;display:flex;flex-direction:column;gap:8px;line-height:1.3}
+#panel.catalog[hidden]{display:none}
+.catalog .tools,#groups,#goods,.showcase{display:flex;gap:6px;min-width:0}
+.catalog .tools,#groups{flex:none;overflow:auto}
+.catalog button{flex:none;font-size:13px;padding:7px 10px}
+.catalog #findItem{margin:0;flex:1;padding:5px 9px}
+#groups button{border-color:transparent;background:transparent;color:var(--muted)}
+#groups button:hover{color:white}
+#groups button.on{color:var(--mint);background:#203f3c;border-color:#487e70}
+.showcase{flex:1;min-height:144px}
+#goods{flex:1;overflow:auto;overscroll-behavior:contain}
+#goods .product{width:134px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px;text-align:center}
+.product canvas{position:static;touch-action:auto;pointer-events:none;width:80px;height:40px}
+.product span{color:var(--gold);font-weight:600}
+.product small,#specs small{margin:0;font-size:12px}
+.product[aria-disabled=true]{background:#19242d;color:var(--muted);cursor:not-allowed}
+.product[aria-disabled=true] span,#specs strong{color:#ffad99;font-size:12px}
+#specs{flex:0 0 27%;border-left:1px solid var(--line);padding:6px 12px;font-size:13px;overflow:auto;color:#d5e1e7}
+#specs b,#specs strong,#specs small{display:block;margin-bottom:5px}
+#specs b{font-size:15px;color:var(--mint)}
+@media(max-width:1340px){#panel.catalog:not([hidden])~#zoom{display:none}}
+@media(max-width:850px){
+ #panel.catalog{height:min(322px,48dvh);padding:7px;gap:5px}
+ .catalog button{font-size:12px;padding:7px}
+ .showcase{flex-direction:column;min-height:213px}
+ #goods{flex:none;height:135px}
+ #goods .product{width:118px}
+ #specs{flex:1;min-height:70px;border:0;padding:3px;font-size:12px}
+ #specs b,#specs small{display:inline;margin-right:6px;font-size:12px}
+}
+@media(max-height:530px){#panel.catalog{height:45dvh;display:block}.showcase{margin-top:6px}#goods{min-height:143px}}
+#goods .product b{color:inherit}
+#goods .product.on{box-shadow:inset 0 0 0 1px var(--mint)}
+#panel.catalog:not([hidden])~#note{bottom:auto;top:calc(var(--top) + 12px)}
 </style>
 <canvas id="map"></canvas>
 <header>
@@ -389,10 +423,10 @@ function buildEdge(){
  if(tool!==-2)account('build',D[tool][2],T[tool])
 }
 // 40 px/m: outside 8 px, partitions and window frames 4, door leaves 2.
-function wall(k,t,preview){
+function wall(k,t,preview,edges=G.edges){
  let [x,y,v]=k.split(',').map(Number)
  const b=(v?x===0||x===W():y===0||y===H)?8:4
- const first=G.edges[edge(x+v-1,y-v,v)]!==t,last=G.edges[edge(x+1-v,y+v,v)]!==t
+ const first=edges[edge(x+v-1,y-v,v)]!==t,last=edges[edge(x+1-v,y+v,v)]!==t
  c.save();fresh().translate(x*16,y*16);fresh().scale(.8,.8);if(v)fresh().rotate(Math.PI/2)
  if(preview)r(0,-b/2,20,b,preview)
  else if(t===7){
@@ -1681,7 +1715,7 @@ function full(){(document.fullscreenElement?document.exitFullscreen():document.d
 function fit(){
  let w=cv.onpointerdown?usableWidth():innerWidth
  let top=innerWidth<=760?94:66,bottom=innerWidth<=600?100:innerHeight<=500?51:88
- let h=innerHeight-top-bottom
+ let h=innerHeight-top-bottom-(tab===0&&!panel.hidden?(panel.offsetHeight||Math.min(272,innerHeight*.49)):0)
  z=Math.max(4,Math.floor(Math.min((w-24)/(W()+2),h/20)))
  ox=Math.round((w-W()*z)/2);oy=Math.round(top+(h-18*z)/2)
 }
@@ -1713,18 +1747,21 @@ function foldPanel(fold){
  panel.hidden=fold
  $('restore').hidden=!fold
  $('restore').textContent='Развернуть · '+tabs[tab]
- if(innerWidth>850)fit()
+ if(tab===0||innerWidth>850)fit()
 }
 function togglePanel(n){openTab(n===tab?-1:n)}
 function openTab(n,i=-1){
  clearMap()
  pending=null;importSeq++
- const resize=(tab<0||panel.hidden)!==(n<0),changed=tab!==n||edit!==i
+ const resize=tab===0||n===0||(tab<0||panel.hidden)!==(n<0),changed=tab!==n||edit!==i
  panel.hidden=false;$('restore').hidden=true
+ panel.className=n===0?"catalog":""
+ if(n===0){tool=noTool;query="";rot=0}
  tab=n;edit=i;moving=null;hover=null
- if(resize)fit()
+ if(resize&&n!==0)fit()
  $('nav').innerHTML=navigation(n)
  render()
+ if(n===0)fit()
  if(changed)panel.scrollTop=0
  if(n<0)hud()
 }
@@ -1758,7 +1795,7 @@ const opt=(arr,v)=>arr.map((a,i)=>'<option value="'+i+'" '+(i===v?'selected':'')
 function render(){
 if(tab<0){panel.innerHTML='';return}
 let s=panelHead(tab),{roles,jobs,people,items,recipes}=G;
-if(tab===0)s+='<small>Клетка 0,5 м · R поворот · Esc выход<br>Выберите объект и укажите место на карте. Кнопка «−» сворачивает панель. Стены ставятся по граням. Дверь и окно занимают две грани.</small>'+sec(btn('Перенос','pick(-1)',tool===-1)+' '+btn('Убрать','pick(-2)',tool===-2)+' '+btn('↻','rot=(rot+1)%4'))+T.map((t,i)=>'<div style="margin:5px 0">'+btn(t+' · '+fmt(D[i][2])+'<small>'+sizeText(i)+' · '+(i<7||i>=10?D[i][0]+'×'+D[i][1]+' кл.':i===7?'секция':'проём')+'</small>','pick('+i+')' ,tool===i)+'</div>').join('')
+if(tab===0){panel.innerHTML=catalogUI();$("findItem").value=catalogQuery;fillCatalog();return}
 if(tab===1)s+=people.map((p,i)=>sec('<b style="color:'+colors[i%5]+'">'+esc(p.n)+'</b><small id="p'+i+'"></small><progress max="100" id="e'+i+'"></progress><select onchange="assign('+i+',+this.value)">'+opt(roles,p.role)+'</select>'+btn('Уволить','fire('+i+')'))).join('')+field('name','Имя нового сотрудника','')+'<select id="role">'+opt(roles,0)+'</select>'+btn('Нанять','recruit()')
 if(tab===2){
 let a=roles[edit]||['',50000,[]];
@@ -1773,11 +1810,110 @@ if(tab===8)s+=financePanel()
 if(tab===14)s+=inspectObject(edit)
 if(tab===7)s+=shopPanel()
 if(tab===13)s+=savesPanel()
-if(tab===6)s+=sec(btn('Сохранения','openTab(13)')+' '+btn('Сохранить сейчас','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes)+' '+btn('Полный экран','full()'))+'<details><summary>Как играть · Форма 0.15.5</summary><small>Вид сверху · 1 клетка = 50 см. В свойствах указаны габариты и место на сетке. Выберите раздел внизу экрана. В шапке доступны филиалы, финансы и команда. Колокольчик открывает сводку смены и предупреждения. Во вкладке «Филиалы» можно открыть ещё два предприятия, назначить управляющего и настроить поставки. Финансы общие. Закрытие филиалов пока недоступно. В «Городе» выберите район и помещение. Выкуп отменяет будущую аренду. При переезде собственное здание продаётся за 85%. На складе для каждого материала можно включить автозакупку и задать порог и целевой запас. Заказы клиентов принимайте в «Заказах». Чертёж собственной мебели открывает выпуск модели без оплаты. Цель первой смены — выполнить 20 процессов. В «Строительстве» установите стеллаж или витрину. В «Покупателях» назначьте обязанности, откройте объект, выберите товар, цену и способ продажи. Для обслуживания нужен продавец, для выкладки — сотрудник с пополнением. В зале можно поставить несколько касс. В «Покупателях» задайте приоритеты. Выберите кассу и откройте «Свойства» для смены режима. Покупатель резервирует товар, при отказе он возвращается. Стартовая касса у входа, оптовые продажи на складе. В «Рынке» сравните цены с конкурентами и запустите рекламу. Финансы открываются по балансу. Зарплаты и аренда начисляются непрерывно и списываются в полночь. Закупки и строительство видны в разделе «Управление → Финансы».</small></details><small>Щелчок на карте при закрытых разделах открывает свойства. В «Связях» выберите сотрудника или объект, «Назад» вернёт камеру. Минус сворачивает свойства. Щелчок — выбор, Shift или «Группа» — несколько объектов. Двойной щелчок — в центр. Правая кнопка или удержание — действия. Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд. В «Сохранениях» доступны три слота и перенос через JSON.</small>'+sec(btn('Новая игра','restart()'))
+if(tab===6)s+=sec(btn('Сохранения','openTab(13)')+' '+btn('Сохранить сейчас','save()'))+sec(btn('Сетка','grid=!grid;render()',grid)+' '+btn('Маршруты','routes=!routes;render()',routes)+' '+btn('Полный экран','full()'))+'<details><summary>Как играть · Форма 0.15.6</summary><small>Строительство открывает нижний каталог. Поиск охватывает все категории. Повторный выбор снимает инструмент. Кнопка − сворачивает панель. Вид сверху · 1 клетка = 50 см. В свойствах указаны габариты и место на сетке. Выберите раздел внизу экрана. В шапке доступны филиалы, финансы и команда. Колокольчик открывает сводку смены и предупреждения. Во вкладке «Филиалы» можно открыть ещё два предприятия, назначить управляющего и настроить поставки. Финансы общие. Закрытие филиалов пока недоступно. В «Городе» выберите район и помещение. Выкуп отменяет будущую аренду. При переезде собственное здание продаётся за 85%. На складе для каждого материала можно включить автозакупку и задать порог и целевой запас. Заказы клиентов принимайте в «Заказах». Чертёж собственной мебели открывает выпуск модели без оплаты. Цель первой смены — выполнить 20 процессов. В «Строительстве» установите стеллаж или витрину. В «Покупателях» назначьте обязанности, откройте объект, выберите товар, цену и способ продажи. Для обслуживания нужен продавец, для выкладки — сотрудник с пополнением. В зале можно поставить несколько касс. В «Покупателях» задайте приоритеты. Выберите кассу и откройте «Свойства» для смены режима. Покупатель резервирует товар, при отказе он возвращается. Стартовая касса у входа, оптовые продажи на складе. В «Рынке» сравните цены с конкурентами и запустите рекламу. Финансы открываются по балансу. Зарплаты и аренда начисляются непрерывно и списываются в полночь. Закупки и строительство видны в разделе «Управление → Финансы».</small></details><small>Щелчок на карте при закрытых разделах открывает свойства. В «Связях» выберите сотрудника или объект, «Назад» вернёт камеру. Минус сворачивает свойства. Щелчок — выбор, Shift или «Группа» — несколько объектов. Двойной щелчок — в центр. Правая кнопка или удержание — действия. Колесо — масштаб. Перетаскивание — камера. Пробел — пауза. F — полный экран. Esc — закрыть панель. Автосохранение в этом браузере каждые 10 секунд. В «Сохранениях» доступны три слота и перенос через JSON.</small>'+sec(btn('Новая игра','restart()'))
 if(tab===12)s+=networkView();if(tab===11)s+=cityView();if(tab===10)s+='<div id="contracts"></div>';panel.innerHTML=s;if(tab===7||tab===14){if(tab===7&&rack(edit))customMode();panel.scrollTop=0}if(tab===3){if(edit<0)templateSteps();else jobs[edit][2].forEach(a=>stepRow(...a))}hud()
 }
 function restart(){openTab(13);promptSave('Начать заново? Текущая игра останется в резервной копии.',()=>replaceGame(JSON.parse(initial)))}
-function pick(i){tool=i;moving=null;rot=0;render();if(innerWidth<=850&&tab===0)foldPanel(true)}
+const categories=['Архитектура','Оборудование','Хранение','Торговля','Мебель','Декор']
+const workerAccess='Нужен подход сотрудника для работы.'
+const tradeNeed='Для продажи назначьте товар и откройте выкладку.'
+const products=[
+ [2,'Хранение материалов и продукции на паллете.',workerAccess],
+ [1,'Ручная обработка и сборка изделий.',workerAccess],
+ [1,'Механическая обработка материалов.',workerAccess],
+ [1,'Проектирование и работа с чертежами.',workerAccess,'компьютер'],
+ [4,'Восстановление энергии сотрудников.',workerAccess],
+ [2,'Хранение небольших партий.',workerAccess],
+ [5,'Озеленение помещения.','Одна свободная клетка.'],
+ [0,'Перегородка между клетками.','Одна свободная внутренняя грань.'],
+ [0,'Проход между помещениями.','Две внутренние грани в ряд. Освободите обе стороны.'],
+ [0,'Остекление перегородки без прохода.','Две внутренние грани в ряд, пустые или со стеной.'],
+ [3,'Открытая выкладка товара.',tradeNeed],
+ [3,'Выкладка товара под стеклом.',tradeNeed],
+ [3,'Продажа через прилавок.',tradeNeed],
+ [3,'Отдельная площадка для товара.',tradeNeed],
+ [3,'Размещение товара на полу.',tradeNeed],
+ [3,'Оплата с кассиром или самообслуживание.','Оставьте подход для покупателей и персонала.']
+].map(([group,use,need,alias=''],id)=>({id,group,use,need,name:T[id],price:D[id][2],size:sizeText(id),
+ space:group===0?(id===7?'1 грань':'2 грани'):D[id][0]+' × '+D[id][1]+' кл.',
+ keywords:[T[id],categories[group],alias].join(' ').toLowerCase()}))
+const noTool=-3,categoryKey='forma.catalog'+devSuffix
+let category=0,catalogQuery='',catalogShown=[],catalogDetail=-1,catalogMoney
+try{const n=Number(localStorage.getItem(categoryKey));if(categories[n])category=n}catch{}
+function catalogMatches(){
+ const q=catalogQuery.trim().toLowerCase()
+ return products.filter(p=>q?p.keywords.includes(q):p.group===category)
+}
+function catalogUI(){
+ return '<div class="tools"><input id="findItem" type="search" placeholder="Поиск по всем категориям" aria-label="Поиск по всем категориям" oninput="searchCatalog(this.value)">'+
+ btn('Перенос','pick(-1)',tool===-1)+btn('Убрать','pick(-2)',tool===-2)+
+ '<button title="Повернуть · R" aria-label="Повернуть" onclick="rot=(rot+1)%4">↻</button><button aria-label="Свернуть каталог" onclick="foldPanel(true)">−</button><button aria-label="Закрыть каталог" onclick="openTab(-1)">×</button></div>'+
+ '<div id="groups"></div><div class="showcase"><div id="goods" onmouseleave="describeItem(tool)" onfocusout="describeItem(tool)"></div><div id="specs" aria-live="polite"></div></div>'
+}
+function searchCatalog(s){
+ catalogQuery=s;tool=noTool;moving=null;hover=null;rot=0
+ for(const el of panel.querySelectorAll?.(".tools .on")||[])el.classList.remove("on")
+ fillCatalog()
+}
+function chooseCategory(i){
+ category=i
+ try{localStorage.setItem(categoryKey,String(i))}catch{}
+ $('findItem').value=''
+ searchCatalog('')
+}
+function describeItem(i){
+ catalogDetail=i
+ const p=products[i],el=$('specs')
+ if(!p){el.textContent=i===-1?'Перенос · выберите предмет на карте':i===-2?'Демонтаж · укажите объект или грань':'Выберите предмет · 1 клетка = 50 см. R — поворот, Esc — выход.';return}
+ el.innerHTML='<b>'+p.name+' · '+fmt(p.price)+'</b><small>'+p.size+' · '+p.space+'</small>'+p.use+' '+p.need+(G.money<p.price?'<strong>Не хватает '+fmt(p.price-G.money)+'</strong>':'')
+}
+function itemPreview(p){
+ const out=$('thumb'+p.id),saved=c
+ if(!out?.getContext)return
+ try{
+  c=out.getContext('2d')
+  if(!c)return
+  fresh().setTransform(1.25,0,0,1.25,0,0)
+  if(p.group===0){
+   const edges={'1,1,0':p.id,'2,1,0':p.id}
+   for(const key in edges)wall(key,p.id,null,edges)
+  }else{
+   fresh().translate((4-D[p.id][0])*8,(2-D[p.id][1])*8)
+   sprite(obj(p.id,0,0))
+  }
+ }finally{c=saved;matrix=null}
+}
+function updateBudget(){
+ catalogMoney=G.money
+ for(const p of catalogShown){
+  const el=$('item'+p.id),short=G.money<p.price
+  el.setAttribute?.('aria-disabled',String(short))
+  $('price'+p.id).textContent=fmt(p.price)+(short?' · не хватает':'')
+ }
+ describeItem(catalogDetail)
+}
+function fillCatalog(){
+ catalogShown=catalogMatches()
+ $('groups').innerHTML=categories.map((name,i)=>btn(name,'chooseCategory('+i+')',!catalogQuery.trim()&&category===i)).join('')
+ $('groups').children?.[category]?.scrollIntoView({block:'nearest',inline:'nearest'})
+ const list=$('goods')
+ list.onwheel=e=>{if(list.scrollWidth>list.clientWidth&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();list.scrollLeft+=e.deltaY}}
+ list.innerHTML=catalogShown.map(({id:i,name,space})=>'<button id="item'+i+'" class="product '+(i===tool?'on':'')+'" aria-pressed="'+(i===tool)+'" onmouseenter="describeItem('+i+')" onfocus="describeItem('+i+')" onclick="pick('+i+')"><canvas aria-hidden="true" id="thumb'+i+'" width="80" height="40"></canvas><b>'+name+'</b><span id="price'+i+'"></span><small>'+space+'</small></button>').join('')||'<div>Ничего не найдено. '+btn('Сбросить поиск','chooseCategory(category)')+'</div>'
+ list.scrollLeft=0
+ catalogShown.forEach(itemPreview)
+ catalogDetail=tool
+ updateBudget()
+ $('item'+tool)?.scrollIntoView?.({block:'nearest',inline:'nearest'})
+}
+function pick(i){
+ if(tab!==0)return
+ if(i===tool)i=noTool
+ if(i>=0&&G.money<D[i][2]){describeItem(i);return}
+ if(i>=0&&!catalogQuery.trim()&&category!==products[i].group)chooseCategory(products[i].group)
+ tool=i;moving=null;hover=null;rot=0;render()
+ if(innerWidth<=850&&i!==noTool)foldPanel(true)
+}
+
 function assign(i,v){let p=G.people[i];cancel(p);p.role=v}
 function fire(i){if(confirm('Уволить сотрудника?')){if(G.people[i].manager){G.dispatch=null;G.autoOrders=false}cancel(G.people[i]);G.people.splice(i,1);render()}}
 function recruit(){if(!nameVal())return say('Введите имя');for(let y=15;y>=0;y--)for(let x=14;x<20;x++)if(!entry(x,y)&&!hit(x,y)&&!occupied(x,y)){hire(nameVal(),num('role'),x,y);render();return}}
@@ -1842,6 +1978,7 @@ function stockAlert(){
 }
 function sell(i){let r=G.recipes[i];say('Продано на '+fmt(r[6]*r[3]));account('bulk',r[6]*r[3],'Опт · '+r[0]+' × '+r[6],r,r[6]);r[6]=0;for(let b of bins())if(b.k==='g'+i){b.qty=0;tidy(b)}hud()}
 function hud(){
+ if(tab===0&&catalogMoney!==G.money)updateBudget()
  refreshCard()
  if(tab===13)$('saveStatus').textContent=saveError||(lastSaved?'Автосохранение · '+new Date(lastSaved).toLocaleTimeString('ru-RU'):'Первое автосохранение через 10 секунд')
  if(tab===12)networkHud();if(tab===11)cityHud();stockAlert();if(tab===10)ordersHud();if(tab===9)marketHud();if(tab===8)financeHud();$('cash').style.color=G.money<0?'#ff9b88':'#97e3bd';if(tab===7)shopHud();if(tab===14&&G.objs[edit]?.t===15)$('tillInfo').innerHTML=registerView(G.objs[edit])
@@ -1954,7 +2091,7 @@ function refreshCard(){
  }else{
   let starter=a===starterTill,p=G.people.find(p=>p.target===a.x+a.y*W())
   state=p?(p.path.length?'Сотрудник в пути':'Занят'):'Свободен'
-  row('Габариты',sizeText(starter?15:a.t,a.r));row('Место на сетке',a.w+' × '+a.h+' кл.');row('Клетка',(a.x+1)+', '+(a.y+1))
+  row('Назначение',products[starter?15:a.t].use);row('Габариты',sizeText(starter?15:a.t,a.r));row('Место на сетке',a.w+' × '+a.h+' кл.');row('Клетка',(a.x+1)+', '+(a.y+1))
   if(!starter)row('От входа',card.access?'Есть проход':'Нет прохода')
   if(p){link(p);task=work(p)||p.state}
   if(starter||a.t===15){
@@ -2086,7 +2223,7 @@ function mapMenu(x,y){
  menu.style.left=Math.max(8,Math.min(x,innerWidth-menu.offsetWidth-8))+'px'
  menu.style.top=Math.max(8,Math.min(y,innerHeight-menu.offsetHeight-8))+'px'
 }
-function usableWidth(){return innerWidth-((card.subject||tab>=0&&!panel.hidden)&&innerWidth>850?386:0)}
+function usableWidth(){return innerWidth-((card.subject||tab>0&&!panel.hidden)&&innerWidth>850?386:0)}
 function focusMap(){
  cv.onpointerleave();closeMapMenu();view.last=null
  let boxes=view.items.filter(present).map(bounds)
@@ -2189,6 +2326,7 @@ cv.onpointerup=e=>{
 cv.onpointercancel=()=>{clearTimeout(view.timer);drag=null;cv.onpointerleave();cv.style.cursor=''}
 cv.onwheel=e=>{e.preventDefault();closeMapMenu();scale(e.deltaY<0?1.12:1/1.12,e.clientX,e.clientY);hover=point(e);mapHover(e)}
 function buildClick(){
+if(tool===noTool)return say("Выберите предмет или инструмент")
 let [x,y]=hover,o=hit(x,y);
 if(o?.t===15&&(tab!==0||tool>=0))return openTab(14,G.objs.indexOf(o))
 if(tab===0&&tool>=0&&o?.t>=10)return openTab(7,o.rid)
@@ -2265,7 +2403,7 @@ if(routes)for(let a of p.path)r(a.x*16+7,a.y*16+7,2,2,col);
 person(p,i,x,y,col);if(p.working){r(x,y-4,16,3,ink);r(x+1,y-3,14*(1-Math.max(0,p.wait)/(p.rest?6:p.queue[p.step][1])),1,col)}
 })
 paintSelection()
-if(tab===0&&hover&&!drag?.pan){if(tool>=7&&tool<=9||tool===-2&&!hit(...hover)){let a=snap();for(let k of a.keys)wall(k,0,a.ok?'#68f7aeaa':'#f56c5caa')}else{let o=ghost();if(o){c.globalAlpha=.6;sprite(o);c.globalAlpha=1;r(o.x*16,o.y*16,o.w*16,o.h*16,valid(o)?'#63ff9955':'#ff414188')}else r(hover[0]*16,hover[1]*16,16,16,'#ffb56666')}}
+if(tab===0&&tool!==noTool&&hover&&!drag?.pan){if(tool>=7&&tool<=9||tool===-2&&!hit(...hover)){let a=snap();for(let k of a.keys)wall(k,0,a.ok?'#68f7aeaa':'#f56c5caa')}else{let o=ghost();if(o){c.globalAlpha=.6;sprite(o);c.globalAlpha=1;r(o.x*16,o.y*16,o.w*16,o.h*16,valid(o)?'#63ff9955':'#ff414188')}else r(hover[0]*16,hover[1]*16,16,16,'#ffb56666')}}
 fresh().restore()}
 let last=performance.now(),ui=0
 function frame(t){let dt=Math.min(.15,(t-last)/1000)*speed;last=t;while(dt>0){let d=Math.min(dt,.04);simulate(d);dt-=d}draw();if(t-ui>250){hud();ui=t}requestAnimationFrame(frame)}

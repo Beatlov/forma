@@ -61,7 +61,7 @@ assert.equal(totals.flow,G.money-250000)
 assert.equal(totals.sales,shop.revenue+G.recipes[2][6]*1200)
 assert.equal(summaryOf(G.books.days[0]).closing,G.money)
 assert.equal(G.recipes[2][6],0)
-let snapshot={version:'0.15.5',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
+let snapshot={version:'0.15.6',choices:G.market.choices,skipped:G.market.skip,paid,profit:Math.round(totals.profit),flow:totals.flow,revenue:totals.sales,seed:90,seconds:600,step:.05,processes:G.done,retailSales:shop.sales,retailRub:shop.revenue,missed:shop.lost,stock:G.recipes.slice(0,2).map(r=>r[6]),cashRub:G.money}
 assert.equal(snapshot.choices[0],shop.total+shop.line.filter(v=>!v.end).length)
 assert.equal(snapshot.choices[1]+snapshot.choices[2],Object.values(G.market.lost).reduce((a,b)=>a+b,0))
 shop.open=false;run(1000);assert.equal(shop.line.length,0)
@@ -575,4 +575,42 @@ for(let rotation=0;rotation<4;rotation++){
  assert.deepEqual([current.x,current.y,current.w,current.h],[x,y,rotation%2?1:3,rotation%2?3:1])
  assert.equal(sizeText(4,rotation),rotation%2?'50 × 150 см':'150 × 50 см')
 }
+`,{...ctx})
+
+// UX-4.2: catalog navigation is UI-only. No active tool means no purchase.
+vm.runInNewContext(source+`
+openTab(0)
+const untouched=JSON.stringify(G)
+assert.equal(tool,noTool)
+const ids=new Set()
+for(let i=0;i<categories.length;i++){
+ chooseCategory(i)
+ for(let p of catalogMatches()){
+  ids.add(p.id)
+  assert.equal(p.price,D[p.id][2])
+  assert.ok(p.use&&p.need&&p.size&&p.space)
+ }
+}
+assert.equal(ids.size,16)
+searchCatalog('  КоМпЬюТер ')
+assert.deepEqual(catalogMatches().map(p=>p.id),[3])
+pick(3);assert.equal(tool,3)
+foldPanel(true);foldPanel(false);assert.equal(tool,3)
+pick(3);assert.equal(tool,noTool)
+hover=[6,6];buildClick()
+assert.equal(JSON.stringify(G),untouched)
+searchCatalog('нет такого объекта')
+assert.equal(catalogMatches().length,0)
+chooseCategory(1)
+openTab(-1);openTab(0)
+assert.equal(category,1)
+G.money=1;pick(2)
+assert.equal(tool,noTool)
+assert.match($('specs').innerHTML,/Не хватает/)
+G.money=32000;hud();pick(2)
+assert.equal(tool,2)
+assert.equal(G.money,32000)
+hover=[6,6];buildClick()
+assert.equal(G.money,0)
+assert.equal(hit(6,6).t,2)
 `,{...ctx})
