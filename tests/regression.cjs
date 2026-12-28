@@ -14,6 +14,11 @@ const ctx = {
   document: {createElement:()=>({getContext:canvasContext}),getElementById: id => elements[id] ||= {getContext:noop,style:{}}},
   assert
 }
+for (const name of require("./handlers.json")) {
+  assert.match(name, /^[a-zA-Z_$][a-zA-Z0-9_$]*$/)
+}
+const handlers = require("./handlers.json").join(",")
+vm.runInNewContext(source + "\nassert([" + handlers + "].every(f => typeof f === \"function\"))", {...ctx})
 const report = vm.runInNewContext(`
 let seed=90
 Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)

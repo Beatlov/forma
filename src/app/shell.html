@@ -1,0 +1,22 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>Форма · Симулятор бизнеса</title>
+<style>{{styles}}</style>
+<canvas id="map"></canvas>
+<header>
+ <div class="identity"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M2 3h28v6H9v20H2zM13 13h13v6H13zM13 23h6v6h-6z"/></svg><span>ФОРМА</span></div>
+ <button class="metric" id="place" onclick="togglePanel(12)" title="Выбор филиала"><span><small id="siteType"></small><span id="siteName"></span></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 6 5 5 5-5"/></svg></button>
+ <button class="metric" onclick="togglePanel(8)" title="Финансы всех предприятий"><small>Баланс</small><span id="cash"></span></button>
+ <button class="metric" onclick="togglePanel(8)" title="Прибыль всех предприятий за сегодня"><small>Прибыль сегодня</small><span id="daily"></span></button>
+ <button class="metric" id="teamMetric" onclick="togglePanel(1)"><small>Команда</small><span id="headcount"></span></button>
+ <button id="alerts" aria-label="Сводка и уведомления" title="Сводка и уведомления" onclick="togglePanel(15)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 0 1 14 0v4l2 4H3l2-4zM10 21h4"/></svg><span hidden id="badge"></span></button>
+ <span id="clock"></span><div id="speeds" role="group" aria-label="Скорость игры"></div>
+ <button id="fullBtn" onclick="full()" aria-label="Полный экран" title="Полный экран · F">⛶</button>
+ <button id="menuBtn" onclick="togglePanel(6)" aria-label="Меню игры" title="Меню игры">☰</button>
+</header>
+<footer id="nav" aria-label="Разделы предприятия"></footer>
+<aside hidden id="inspector" aria-label="Свойства"></aside>
+<aside id="panel" aria-label="Панель управления"></aside>
+<button id="restore" hidden onclick="foldPanel(false)"></button><div id="zoom"><button onclick="scale(.8)" aria-label="Отдалить">−</button><button onclick="fit()" title="Показать всё помещение">Обзор</button><button onclick="scale(1.25)" aria-label="Приблизить">+</button></div>
+<div id="buildTip" hidden></div><div id="mapHint" hidden></div><div id="selection" role="group" aria-label="Выделение" hidden></div><div id="mapMenu" role="group" aria-label="Действия на карте" hidden></div>
+<div id="note" role="status"></div>
+<script>
+{{game}}</script></html>
