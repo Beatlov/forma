@@ -108,18 +108,19 @@ details{margin:10px 0}summary{color:#a6e4cc;padding:5px 0}
  #inspector .panelHead{padding:6px 12px;margin-bottom:8px}
  #portrait{width:42px;height:42px}
 }
-#panel.catalog{top:auto;left:50%;transform:translateX(-50%);width:min(1110px,calc(100% - 16px));height:min(272px,49dvh);padding:10px;display:flex;flex-direction:column;gap:8px;line-height:1.3}
+#panel.catalog{top:auto;left:50%;transform:translateX(-50%);width:min(1110px,calc(100% - 16px));height:min(218px,49dvh);padding:7px;display:flex;flex-direction:column;gap:5px;line-height:1.3}
 #panel.catalog[hidden]{display:none}
 .catalog .tools,#groups,#goods,.showcase{display:flex;gap:6px;min-width:0}
 .catalog .tools,#groups{flex:none;overflow:auto}
-.catalog button{flex:none;font-size:13px;padding:7px 10px}
+.catalog button{flex:none;font-size:13px;padding:5px 9px}
 .catalog #findItem{margin:0;flex:1;padding:5px 9px}
 #groups button{border-color:transparent;background:transparent;color:var(--muted)}
 #groups button:hover{color:white}
 #groups button.on{color:var(--mint);background:#203f3c;border-color:#487e70}
-.showcase{flex:1;min-height:144px}
-#goods{flex:1;overflow:auto;overscroll-behavior:contain}
-#goods .product{width:134px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px;text-align:center}
+.showcase{flex:1;min-height:120px}
+#goods{flex:1;overflow:auto;overscroll-behavior:contain;gap:5px;align-items:center}
+#panel #goods .product{width:108px;height:110px;display:grid;grid-template-rows:40px 30px 16px 14px;align-items:center;justify-items:center;padding:4px;font-size:12px;line-height:1.2;text-align:center}
+#goods .product small{line-height:1.1;white-space:nowrap}
 .product canvas{position:static;touch-action:auto;pointer-events:none;width:80px;height:40px}
 .product span{color:var(--gold);font-weight:600}
 .product small,#specs small{margin:0;font-size:12px}
@@ -130,16 +131,16 @@ details{margin:10px 0}summary{color:#a6e4cc;padding:5px 0}
 #specs b{font-size:15px;color:var(--mint)}
 @media(max-width:1340px){#panel.catalog:not([hidden])~#zoom{display:none}}
 @media(max-width:850px){
- #panel.catalog{height:min(322px,48dvh);padding:7px;gap:5px}
+ #panel.catalog{height:min(270px,48dvh);padding:7px;gap:5px}
  .catalog button{font-size:12px;padding:7px}
- .showcase{flex-direction:column;min-height:213px}
- #goods{flex:none;height:135px}
- #goods .product{width:118px}
- #specs{flex:1;min-height:70px;border:0;padding:3px;font-size:12px}
+ .showcase{flex-direction:column;min-height:179px}
+ #goods{flex:none;height:120px}
+ #panel #goods .product{width:102px}
+ #specs{flex:1;min-height:54px;border:0;padding:3px;font-size:12px}
  #specs b,#specs small{display:inline;margin-right:6px;font-size:12px}
 }
-@media(max-height:530px){#panel.catalog{height:45dvh;display:block}.showcase{margin-top:6px}#goods{min-height:143px}}
-#goods .product b{color:inherit}
+@media(max-height:530px){#panel.catalog{height:45dvh;display:block}.showcase{margin-top:6px}#goods{min-height:120px}}
+#goods .product b{color:inherit;line-height:1.2;text-wrap:balance}
 #goods .product.on{box-shadow:inset 0 0 0 1px var(--mint)}
 #panel.catalog:not([hidden])~#note{bottom:auto;top:calc(var(--top) + 12px)}
 </style>
@@ -1715,7 +1716,7 @@ function full(){(document.fullscreenElement?document.exitFullscreen():document.d
 function fit(){
  let w=cv.onpointerdown?usableWidth():innerWidth
  let top=innerWidth<=760?94:66,bottom=innerWidth<=600?100:innerHeight<=500?51:88
- let h=innerHeight-top-bottom-(tab===0&&!panel.hidden?(panel.offsetHeight||Math.min(272,innerHeight*.49)):0)
+ let h=innerHeight-top-bottom-(tab===0&&!panel.hidden?(panel.offsetHeight||Math.min(218,innerHeight*.49)):0)
  z=Math.max(4,Math.floor(Math.min((w-24)/(W()+2),h/20)))
  ox=Math.round((w-W()*z)/2);oy=Math.round(top+(h-18*z)/2)
 }
@@ -1888,7 +1889,8 @@ function updateBudget(){
  for(const p of catalogShown){
   const el=$('item'+p.id),short=G.money<p.price
   el.setAttribute?.('aria-disabled',String(short))
-  $('price'+p.id).textContent=fmt(p.price)+(short?' · не хватает':'')
+  el.title=short?'Не хватает '+fmt(p.price-G.money):''
+  $('price'+p.id).textContent=fmt(p.price)+(short?' !':'')
  }
  describeItem(catalogDetail)
 }
